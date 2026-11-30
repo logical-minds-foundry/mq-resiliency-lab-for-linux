@@ -35,6 +35,7 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 .coverage
+.coverage.*
 pip-audit.json
 quality-ruff.json
 quality-mypy.xml
@@ -62,7 +63,6 @@ licenses/
 # Test/coverage/report artifacts. The tool caches (.pytest_cache, .mypy_cache,
 # .ruff_cache, .venv) self-ignore via a tool-written .gitignore inside each dir;
 # these report files do NOT, so vrg-validate leaks them to the repo root.
-.coverage.*
 coverage.json
 htmlcov/
 .ty_cache/
