@@ -47,6 +47,8 @@ it disposable and reproducible.
 <!-- markdownlint-disable-next-line MD013 MD033 -->
 <iframe class="diagram" src="diagrams/01-host-and-vms.html" style="width:100%;height:360px;border:0;border-radius:8px;" title="Host and identity VMs"></iframe>
 
+[Open the diagram on its own page](diagrams/01-host-and-vms.html)
+
 ## Layer 2 — Inside the lab VM
 
 Inside the lab VM the lab is itself virtualized — nested virtualization runs
@@ -72,6 +74,8 @@ observes every node and carries Ansible control, but is deliberately non-transit
 <!-- markdownlint-disable-next-line MD013 MD033 -->
 <iframe class="diagram" src="diagrams/02-inside-lab-vm.html" style="width:100%;height:620px;border:0;border-radius:8px;" title="Inside the lab VM"></iframe>
 
+[Open the diagram on its own page](diagrams/02-inside-lab-vm.html)
+
 ## Layer 3 — The RDQM arm (HA + DR building block)
 
 The RDQM arm is the headline topology: a 3-node Replicated Data Queue
@@ -85,6 +89,8 @@ always a separate, asynchronous DR relationship with a manual cutover.
 <!-- markdownlint-disable-next-line MD013 MD033 -->
 <iframe class="diagram" src="diagrams/03-rdqm-arm.html" style="width:100%;height:480px;border:0;border-radius:8px;" title="RDQM HA/DR arm"></iframe>
 
+[Open the diagram on its own page](diagrams/03-rdqm-arm.html)
+
 ## Layer 3 — The Native HA arm (log-replicated HA)
 
 The Native HA arm reaches the same single-site HA goal another way: MQ's
@@ -97,6 +103,8 @@ both an Ubuntu arm (`NHAUAPP`) and a RHEL arm (`NHARCAPP`).
 
 <!-- markdownlint-disable-next-line MD013 MD033 -->
 <iframe class="diagram" src="diagrams/06-native-ha-arm.html" style="width:100%;height:560px;border:0;border-radius:8px;" title="Native HA arm"></iframe>
+
+[Open the diagram on its own page](diagrams/06-native-ha-arm.html)
 
 ## The admin plane — mqweb (data-plane infrastructure)
 

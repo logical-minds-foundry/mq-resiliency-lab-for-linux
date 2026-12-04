@@ -4,6 +4,10 @@
 <title>Lab architecture — Native HA arm (HA + CRR)</title>
 <link rel="stylesheet" href="_diagram.css"/>
 </head><body>
+<header class="md-header">
+  <a class="vrg-hub-link" href="https://logical-minds-foundry.github.io/docs/" target="_top">Logical Minds Foundry docs</a>
+  <a href="../index.html" target="_top">Back to Architecture</a>
+</header>
 <h2>Native HA arm — log-replicated HA in a site, async CRR across the WAN</h2>
 <p class="subtitle">3 instances, log-based (raft) synchronous replication, automatic failover, RPO 0 in-site. No shared storage and <b>no VIP</b> — clients use a 3-instance CONNAME list + auto-reconnect. Two OS arms: <code>nha-ubuntu</code> and <code>nha-rhel-crr</code>.</p>
 
