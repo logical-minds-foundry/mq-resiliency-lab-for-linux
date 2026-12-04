@@ -38,3 +38,6 @@ h2 { margin:0 0 4px 0; }
 .ok { border-left:4px solid #4ade80; background:rgba(74,222,128,0.07); padding:10px 14px; border-radius:6px; font-size:13px; }
 .tag { font-size:10px; opacity:.7; }
 code { background:rgba(255,255,255,0.08); padding:1px 4px; border-radius:4px; }
+.md-header { display:flex; flex-wrap:wrap; gap:4px 18px; align-items:center; font-size:12px; margin:0 0 12px 0; padding:0 0 6px 0; border-bottom:1px solid rgba(255,255,255,0.12); }
+.md-header a { color:#8ab4e8; text-decoration:none; }
+.md-header a:hover { text-decoration:underline; }
