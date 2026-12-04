@@ -51,7 +51,11 @@ that dev environment** — strip it away and what remains is `mqlab` and its
 support tree, which is exactly what you clone and run on your own host. (If you
 *are* a Vergil user, see [Develop the lab](develop.md).)
 
-## Start here
+## Explore the docs
+
+Every top-level section of the site is listed here, with its key pages.
+
+### Start here
 
 - **[Getting Started](getting-started.md)** — clone the lab and bring up your
   first running stack on your own host.
@@ -60,3 +64,39 @@ support tree, which is exactly what you clone and run on your own host. (If you
   the ground up, virtually.
 - **[Architecture](architecture/index.md)** — the layered walkthrough of how the
   whole lab fits together, with diagrams.
+
+### Operate & Observe
+
+- **[Operate & Observe](operate/index.md)** — running failover drills, cutting
+  a stack over to its DR site, driving the request/reply path, and watching it
+  live.
+- **[Guest components](operate/guest-components.md)** — what runs on the lab's
+  guests, where it lives, and the `mqlab component` verbs that manage it.
+
+### Guides
+
+- **[Guides](guides/index.md)** — generic, product-level how-to guides for
+  configuring IBM MQ, each one self-contained.
+  - [JSON diagnostic logging](guides/mq-json-logging-guide.md)
+  - [Instrumentation event monitoring](guides/mq-event-monitoring-guide.md)
+  - [Metrics & monitoring configuration](guides/mq-metrics-config-guide.md)
+  - [TCP configuration](guides/mq-tcp-config-guide.md)
+  - [Authorization & access control](guides/mq-authorization-guide.md)
+  - [Native HA log lifecycle (runbook)](guides/nativeha-log-lifecycle-guide.md)
+  - [Authoring standard](guides/guide-standard.md) and
+    [guide template](guides/_template.md), for writing new guides
+
+### Reference
+
+- **[Reference](reference/index.md)** — the reference material the guides and
+  the lab rely on, including the mqweb security model.
+
+### Develop the lab
+
+- **[Develop the lab](develop.md)** — the Vergil dev-VM workflow for people
+  who develop the lab itself.
+
+### Design & Specs
+
+- **[Design & Specs](design-and-specs.md)** — the design specs and findings
+  reports: the engineering record of how the lab was built.
