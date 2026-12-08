@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import io
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from rich.console import Console
@@ -25,9 +25,11 @@ from tests.fakes import RecordingRunner
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from pathlib import Path
 
-    from mqlab.runner import Command
+    from click.testing import Result
 
+    from mqlab.runner import Command, CommandRunner
 LEVER = "memory_backing: hugepages\n"
 # 9 guests in the bootstrap fixture topology, none with memory -> 1024 MiB = 512 pages each.
 NEEDED_ALL = 9 * 512 + hugepages.MARGIN_PAGES
@@ -69,14 +71,14 @@ class _ArgvRunner(RecordingRunner):
         return 0
 
 
-def _meminfo(monkeypatch, tmp_path, total: int = 0):
+def _meminfo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, total: int = 0) -> Path:
     path = tmp_path / "meminfo"
     path.write_text(MEMINFO.format(total=total))
     monkeypatch.setattr(hugepages, "MEMINFO", path)
     return path
 
 
-def _perf_deps(runner):
+def _perf_deps(runner: CommandRunner) -> tuple[cli.Deps, io.StringIO]:
     buf = io.StringIO()
     deps = cli.Deps(
         runner=runner,
@@ -87,7 +89,14 @@ def _perf_deps(runner):
     return deps, buf
 
 
-def _bootstrap(monkeypatch, tmp_path, runner, *args, topo=boot.TOPO + LEVER, states=None):
+def _bootstrap(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    runner: CommandRunner,
+    *args: str,
+    topo: str = boot.TOPO + LEVER,
+    states: dict[str, Any] | None = None,
+) -> tuple[Result, io.StringIO]:
     boot._seed(monkeypatch, tmp_path, topo)
     st = states if states is not None else boot._states(net=False, vms=False)
     monkeypatch.setattr(cli, "_probe_all", lambda deps, stack: st)
@@ -98,19 +107,21 @@ def _bootstrap(monkeypatch, tmp_path, runner, *args, topo=boot.TOPO + LEVER, sta
     return result, buf
 
 
-def _report(tmp_path):
+def _report(tmp_path: Path) -> Any:
     (path,) = sorted((tmp_path / "build" / "state" / "runs").glob("perf-*.json"))
     return json.loads(path.read_text())
 
 
-def _argv_index(runner, pred) -> int:
+def _argv_index(runner: RecordingRunner, pred: Callable[[list[str]], bool]) -> int:
     return next(i for i, c in enumerate(runner.recorded) if pred(c.argv))
 
 
 # --------------------------------------------------------------------------- #
 # bootstrap
 # --------------------------------------------------------------------------- #
-def test_bootstrap_reserves_before_any_vagrant_up_and_reports_it(monkeypatch, tmp_path):
+def test_bootstrap_reserves_before_any_vagrant_up_and_reports_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     path = _meminfo(monkeypatch, tmp_path)
     runner = _ArgvRunner(on_reserve=lambda: path.write_text(MEMINFO.format(total=NEEDED_ALL)))
     result, buf = _bootstrap(monkeypatch, tmp_path, runner)
@@ -130,7 +141,9 @@ def test_bootstrap_reserves_before_any_vagrant_up_and_reports_it(monkeypatch, tm
     assert "huge pages: needed" in buf.getvalue()
 
 
-def test_bootstrap_sizes_only_guests_not_yet_running(monkeypatch, tmp_path):
+def test_bootstrap_sizes_only_guests_not_yet_running(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _meminfo(monkeypatch, tmp_path)
     states = boot._states(net=True, vms=False)
     states["domains"] = {"lab_obs": "running", "lab_nha-ubuntu-a1": "shut off"}
@@ -142,7 +155,7 @@ def test_bootstrap_sizes_only_guests_not_yet_running(monkeypatch, tmp_path):
     assert reserve.argv[-1] == f"hugepages_needed={6 * 512 + hugepages.MARGIN_PAGES}"
 
 
-def test_bootstrap_notes_a_reclaim_retry(monkeypatch, tmp_path):
+def test_bootstrap_notes_a_reclaim_retry(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _meminfo(monkeypatch, tmp_path)
     runner = _ArgvRunner(script={hugepages.PLAYBOOK: (0, RECLAIM_LINES)})
     result, _ = _bootstrap(monkeypatch, tmp_path, runner)
@@ -151,7 +164,9 @@ def test_bootstrap_notes_a_reclaim_retry(monkeypatch, tmp_path):
     assert "reserved after a drop_caches + compact_memory retry" in note
 
 
-def test_a_short_reservation_fails_the_bootstrap_before_any_boot(monkeypatch, tmp_path):
+def test_a_short_reservation_fails_the_bootstrap_before_any_boot(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _meminfo(monkeypatch, tmp_path)
     runner = _ArgvRunner(script={hugepages.PLAYBOOK: (2, ["huge-page reservation SHORT"])})
     result, buf = _bootstrap(monkeypatch, tmp_path, runner)
@@ -164,7 +179,9 @@ def test_a_short_reservation_fails_the_bootstrap_before_any_boot(monkeypatch, tm
     assert [s["ok"] for s in report["phases"]["preflight"]["steps"]][-1] is False
 
 
-def test_all_guests_running_needs_no_reservation(monkeypatch, tmp_path):
+def test_all_guests_running_needs_no_reservation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _meminfo(monkeypatch, tmp_path)
     runner = _ArgvRunner()
     states = boot._states(net=True, vms=True)
@@ -175,14 +192,16 @@ def test_all_guests_running_needs_no_reservation(monkeypatch, tmp_path):
     assert "huge pages: every guest is already running — no reservation needed" in notes
 
 
-def test_no_reservation_when_the_vms_phase_does_not_run(monkeypatch, tmp_path):
+def test_no_reservation_when_the_vms_phase_does_not_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     runner = _ArgvRunner()
     result, _ = _bootstrap(monkeypatch, tmp_path, runner, "--only", "observe")
     assert result.exit_code == 0, result.output
     assert not any(hugepages.PLAYBOOK in c.argv for c in runner.recorded)
 
 
-def test_no_reservation_without_the_lever(monkeypatch, tmp_path):
+def test_no_reservation_without_the_lever(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     runner = _ArgvRunner()
     result, _ = _bootstrap(monkeypatch, tmp_path, runner, topo=boot.TOPO)
     assert result.exit_code == 0, result.output
@@ -193,7 +212,9 @@ def test_no_reservation_without_the_lever(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # commons up
 # --------------------------------------------------------------------------- #
-def _commons_up(monkeypatch, tmp_path, runner, topo):
+def _commons_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, runner: CommandRunner, topo: str
+) -> Result:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True, exist_ok=True)
     (tmp_path / "lab" / "topology.yaml").write_text(topo)
@@ -203,7 +224,9 @@ def _commons_up(monkeypatch, tmp_path, runner, topo):
     return CliRunner().invoke(cli.app, ["commons", "up"])
 
 
-def test_commons_up_reserves_for_commons_not_running(monkeypatch, tmp_path):
+def test_commons_up_reserves_for_commons_not_running(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     from tests import test_cli_commons as com
 
     _meminfo(monkeypatch, tmp_path)
@@ -218,7 +241,9 @@ def test_commons_up_reserves_for_commons_not_running(monkeypatch, tmp_path):
     assert runner.recorded[reserve].argv[-1] == f"hugepages_needed={needed}"
 
 
-def test_commons_up_short_reservation_fails_loud(monkeypatch, tmp_path):
+def test_commons_up_short_reservation_fails_loud(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     from tests import test_cli_commons as com
 
     _meminfo(monkeypatch, tmp_path)
@@ -229,7 +254,9 @@ def test_commons_up_short_reservation_fails_loud(monkeypatch, tmp_path):
     assert not any(c.argv[:2] == ["vagrant", "up"] for c in runner.recorded)
 
 
-def test_commons_up_with_every_commons_running_needs_no_reservation(monkeypatch, tmp_path):
+def test_commons_up_with_every_commons_running_needs_no_reservation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     from tests import test_cli_commons as com
 
     running = {f"lab_{m}": "running" for m in ("obs", "mon-probe", "svc-sim", "app-client")}
@@ -240,10 +267,12 @@ def test_commons_up_with_every_commons_running_needs_no_reservation(monkeypatch,
     assert not any(hugepages.PLAYBOOK in c.argv for c in runner.recorded)
 
 
-def test_commons_up_without_lever_never_probes(monkeypatch, tmp_path):
+def test_commons_up_without_lever_never_probes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     from tests import test_cli_commons as com
 
-    def no_probe(deps):
+    def no_probe(deps: cli.Deps) -> None:
         pytest.fail("commons up must not probe virsh when the lever is unset")
 
     monkeypatch.setattr(cli, "_probe_states", no_probe)
@@ -256,14 +285,21 @@ def test_commons_up_without_lever_never_probes(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # teardown: release only when the last stack is down
 # --------------------------------------------------------------------------- #
-def _teardown(monkeypatch, tmp_path, *, other_up, commons=False, topo=tear.TOPO + LEVER):
+def _teardown(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    other_up: bool,
+    commons: bool = False,
+    topo: str = tear.TOPO + LEVER,
+) -> tuple[Result, _ArgvRunner, io.StringIO, list[str]]:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab" / "networks").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(topo)
     tear._stub_probe_states(monkeypatch)
     calls: list[str] = []
 
-    def other_stacks_up(deps, exclude):
+    def other_stacks_up(deps: cli.Deps, exclude: str) -> bool:
         calls.append(exclude)
         return other_up
 
@@ -277,32 +313,38 @@ def _teardown(monkeypatch, tmp_path, *, other_up, commons=False, topo=tear.TOPO 
     return result, runner, buf, calls
 
 
-def _released(runner) -> bool:
+def _released(runner: RecordingRunner) -> bool:
     return any("hugepages_release=true" in c.argv for c in runner.recorded)
 
 
-def test_last_stack_down_releases_after_every_destroy(monkeypatch, tmp_path):
+def test_last_stack_down_releases_after_every_destroy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     result, runner, _, _ = _teardown(monkeypatch, tmp_path, other_up=False)
     assert result.exit_code == 0, result.output
     assert _released(runner)
     assert hugepages.PLAYBOOK in runner.recorded[-1].argv  # after every destroy step
 
 
-def test_other_stack_up_keeps_the_pages(monkeypatch, tmp_path):
+def test_other_stack_up_keeps_the_pages(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     result, runner, buf, _ = _teardown(monkeypatch, tmp_path, other_up=True)
     assert result.exit_code == 0, result.output
     assert not _released(runner)
     assert "huge pages kept — another stack's guests still use them" in buf.getvalue()
 
 
-def test_forced_commons_teardown_still_keeps_pages_under_running_guests(monkeypatch, tmp_path):
+def test_forced_commons_teardown_still_keeps_pages_under_running_guests(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     result, runner, _, calls = _teardown(monkeypatch, tmp_path, other_up=True, commons=True)
     assert result.exit_code == 0, result.output
     assert calls == ["nativeha-ubuntu"]  # the reference count is probed for the release
     assert not _released(runner)
 
 
-def test_forced_commons_teardown_without_lever_skips_the_reference_count(monkeypatch, tmp_path):
+def test_forced_commons_teardown_without_lever_skips_the_reference_count(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     result, runner, _, calls = _teardown(
         monkeypatch, tmp_path, other_up=False, commons=True, topo=tear.TOPO
     )
@@ -311,7 +353,7 @@ def test_forced_commons_teardown_without_lever_skips_the_reference_count(monkeyp
     assert not _released(runner)
 
 
-def test_no_release_without_lever(monkeypatch, tmp_path):
+def test_no_release_without_lever(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     result, runner, buf, _ = _teardown(monkeypatch, tmp_path, other_up=False, topo=tear.TOPO)
     assert result.exit_code == 0, result.output
     assert not _released(runner)

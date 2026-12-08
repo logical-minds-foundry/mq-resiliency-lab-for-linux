@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from rich.console import Console
@@ -27,6 +28,9 @@ from mqlab.transcript import Transcript, transcript_path
 from mqlab.versions import OsRef
 from tests.fakes import RecordingRunner, ScriptedResult
 
+if TYPE_CHECKING:
+    from mqlab.runner import CommandRunner
+
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -35,7 +39,7 @@ class _NoPause:
         return None
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -72,13 +76,13 @@ _NODR_TOPO = (
 )
 
 
-def _seed(monkeypatch, tmp_path, topo=_RDQM_TOPO):
+def _seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, topo: str = _RDQM_TOPO) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(topo)
 
 
-def test_dr_cutover_shells_rdqm_script_a2b(monkeypatch, tmp_path):
+def test_dr_cutover_shells_rdqm_script_a2b(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -96,7 +100,9 @@ def test_dr_cutover_shells_rdqm_script_a2b(monkeypatch, tmp_path):
     assert (tmp_path / "build" / "work" / "inventory.ini").exists()
 
 
-def test_dr_failback_shells_rdqm_script_b2a(monkeypatch, tmp_path):
+def test_dr_failback_shells_rdqm_script_b2a(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -106,7 +112,7 @@ def test_dr_failback_shells_rdqm_script_b2a(monkeypatch, tmp_path):
     assert runner.recorded[-1].argv[2:] == ["b2a", "RDQMAPP"]
 
 
-def test_dr_cutover_rpo0_drill_sets_env(monkeypatch, tmp_path):
+def test_dr_cutover_rpo0_drill_sets_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -116,7 +122,7 @@ def test_dr_cutover_rpo0_drill_sets_env(monkeypatch, tmp_path):
     assert runner.recorded[-1].env == {"RPO0_DRILL": "1"}
 
 
-def test_dr_failback_rpo0_drill_sets_env(monkeypatch, tmp_path):
+def test_dr_failback_rpo0_drill_sets_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -125,7 +131,7 @@ def test_dr_failback_rpo0_drill_sets_env(monkeypatch, tmp_path):
     assert runner.recorded[-1].env == {"RPO0_DRILL": "1"}
 
 
-def test_dr_script_failure_propagates(monkeypatch, tmp_path):
+def test_dr_script_failure_propagates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([], exit_code=7)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -135,7 +141,7 @@ def test_dr_script_failure_propagates(monkeypatch, tmp_path):
     assert result.exit_code == 7
 
 
-def test_dr_unknown_stack_exits_2(monkeypatch, tmp_path):
+def test_dr_unknown_stack_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     result = CliRunner().invoke(cli.app, ["dr", "cutover", "nope"])
     assert result.exit_code == 2
@@ -143,7 +149,9 @@ def test_dr_unknown_stack_exits_2(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("verb", ["cutover", "failback"])
-def test_dr_stack_without_dr_verb_exits_2(monkeypatch, tmp_path, verb):
+def test_dr_stack_without_dr_verb_exits_2(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str
+) -> None:
     _seed(monkeypatch, tmp_path, _NODR_TOPO)
     result = CliRunner().invoke(cli.app, ["dr", verb, "nativeha-rhel-crr"])
     assert result.exit_code == 2
@@ -171,7 +179,9 @@ _PLAYBOOK_TOPO = (
 _NORPO_TOPO = _PLAYBOOK_TOPO.replace(", rpo0: true", "")
 
 
-def test_dr_cutover_runs_playbook_verb_with_direction(monkeypatch, tmp_path):
+def test_dr_cutover_runs_playbook_verb_with_direction(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _PLAYBOOK_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -194,7 +204,7 @@ def test_dr_cutover_runs_playbook_verb_with_direction(monkeypatch, tmp_path):
     assert (tmp_path / "build" / "work" / "inventory.ini").exists()
 
 
-def test_dr_failback_playbook_rpo0_drill(monkeypatch, tmp_path):
+def test_dr_failback_playbook_rpo0_drill(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path, _PLAYBOOK_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -205,7 +215,9 @@ def test_dr_failback_playbook_rpo0_drill(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("verb", ["cutover", "failback"])
-def test_dr_rpo0_drill_refused_when_verb_does_not_declare_it(monkeypatch, tmp_path, verb):
+def test_dr_rpo0_drill_refused_when_verb_does_not_declare_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str
+) -> None:
     _seed(monkeypatch, tmp_path, _NORPO_TOPO)
     runner = RecordingRunner(results=[])
     monkeypatch.setattr(cli, "build_deps", lambda v, ts: _deps(runner))
@@ -216,7 +228,9 @@ def test_dr_rpo0_drill_refused_when_verb_does_not_declare_it(monkeypatch, tmp_pa
     assert runner.recorded == []
 
 
-def test_dr_without_drill_runs_on_a_verb_without_rpo0(monkeypatch, tmp_path):
+def test_dr_without_drill_runs_on_a_verb_without_rpo0(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _NORPO_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -225,7 +239,7 @@ def test_dr_without_drill_runs_on_a_verb_without_rpo0(monkeypatch, tmp_path):
     assert runner.recorded[-1].argv[-1] == "rpo0_drill=false"
 
 
-def test_dr_unknown_verb_kind_exits_2(monkeypatch, tmp_path):
+def test_dr_unknown_verb_kind_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path, _PLAYBOOK_TOPO.replace("playbook: site-", "cmd: site-"))
     runner = RecordingRunner(results=[])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -236,7 +250,7 @@ def test_dr_unknown_verb_kind_exits_2(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("verb", ["dr-cutover", "dr-failback"])
-def test_real_topology_rdqm_declares_its_script_with_rpo0(verb):
+def test_real_topology_rdqm_declares_its_script_with_rpo0(verb: str) -> None:
     # The real lab/topology.yaml keeps rdqm-rhel on the exact pre-#1424 flow: the
     # rdqm-dr-cutover.sh script, which implements the RPO-0 drill.
     stack = lab_stacks()["rdqm-rhel"]
@@ -245,7 +259,9 @@ def test_real_topology_rdqm_declares_its_script_with_rpo0(verb):
 
 
 @pytest.mark.parametrize("impl", ["{ rpo0: true }", "{ script: a.sh, playbook: b.yml }"])
-def test_dr_verb_without_exactly_one_kind_exits_2(monkeypatch, tmp_path, impl):
+def test_dr_verb_without_exactly_one_kind_exits_2(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, impl: str
+) -> None:
     old = "{ playbook: site-nativeha-ubuntu-switchover.yml, rpo0: true }"
     topo = _PLAYBOOK_TOPO.replace(old, impl)
     _seed(monkeypatch, tmp_path, topo)
@@ -257,7 +273,7 @@ def test_dr_verb_without_exactly_one_kind_exits_2(monkeypatch, tmp_path, impl):
     assert runner.recorded == []
 
 
-def test_dr_no_subcommand_is_help(monkeypatch, tmp_path):
+def test_dr_no_subcommand_is_help(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     result = CliRunner().invoke(cli.app, ["dr"])
     # no_args_is_help -> usage, non-zero, never a no-op success.
@@ -269,7 +285,9 @@ def test_dr_no_subcommand_is_help(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("verb", ["cutover", "failback"])
-def test_dr_verb_refuses_a_live_stack_without_record(monkeypatch, tmp_path, verb):
+def test_dr_verb_refuses_a_live_stack_without_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[])
     monkeypatch.setattr(cli, "build_deps", lambda v, ts: _deps(runner))
@@ -283,7 +301,9 @@ def test_dr_verb_refuses_a_live_stack_without_record(monkeypatch, tmp_path, verb
     assert runner.recorded == []  # the cutover script never ran
 
 
-def test_dr_verb_runs_on_a_live_recorded_stack(monkeypatch, tmp_path):
+def test_dr_verb_runs_on_a_live_recorded_stack(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda v, ts: _deps(runner))
