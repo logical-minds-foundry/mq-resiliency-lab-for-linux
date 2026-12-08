@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -24,6 +25,9 @@ from mqlab import box, cli
 from mqlab.hostfacts import AARCH64, X86_64, HostFacts
 from mqlab.orchestrator import StepFailedError
 from tests.boxfleet import box_bakes, fatbox_args, manifest_hash_args, real_bake_topology
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _REPO = Path(__file__).resolve().parents[1]
 _FATBOX = _REPO / "lab" / "boxes" / "build-fatbox.sh"
@@ -35,7 +39,7 @@ _ARM = HostFacts(arch=AARCH64, kvm=True, distro_family="apt", in_vergil=True, x8
 # --------------------------------------------------------------------------- #
 # mqlab resolution                                                            #
 # --------------------------------------------------------------------------- #
-def test_needed_local_boxes_resolves_fat_boxes(monkeypatch):
+def test_needed_local_boxes_resolves_fat_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         cli,
         "_resolved_nodes",
@@ -52,7 +56,7 @@ def test_needed_local_boxes_resolves_fat_boxes(monkeypatch):
     assert needed == ["infra-ubuntu26", "mq-nativeha-rhel9", "mq-rdqm-rhel9", "obs-ubuntu26"]
 
 
-def test_fleet_builders_cover_base_and_fat_boxes():
+def test_fleet_builders_cover_base_and_fat_boxes() -> None:
     assert box.FLEET["rhel/9-x86_64"].builder == "lab/boxes/rhel/build-box.sh"
     for fat in (
         "mq-rdqm-rhel9",
@@ -67,7 +71,9 @@ def test_fleet_builders_cover_base_and_fat_boxes():
     assert "logsearch-ubuntu2404" not in box.FLEET
 
 
-def test_build_steps_pass_catalog_flags_for_fatbox(monkeypatch, tmp_path):
+def test_build_steps_pass_catalog_flags_for_fatbox(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     # tmp_path is no git repo: stub the component source identity (its own seam).
     monkeypatch.setattr(box, "_component_tree", lambda name: "f" * 40)
@@ -118,7 +124,9 @@ def test_build_steps_pass_catalog_flags_for_fatbox(monkeypatch, tmp_path):
     ]
 
 
-def test_build_steps_base_builder_takes_major_point_iso(monkeypatch, tmp_path):
+def test_build_steps_base_builder_takes_major_point_iso(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     entry = box.FLEET["rhel/9-x86_64"].os
     steps = box._build_steps([("rhel/9-x86_64", True)], _X86)
@@ -140,7 +148,7 @@ def test_build_steps_base_builder_takes_major_point_iso(monkeypatch, tmp_path):
     assert "--box" not in argv  # the base-OS builder is not box-parameterized
 
 
-def test_rhel10_base_and_fat_box_take_their_catalog_inputs():
+def test_rhel10_base_and_fat_box_take_their_catalog_inputs() -> None:
     # T10 (#1286): the RHEL 10 base box is built from the catalog's os.rhel.10 pin, and
     # its Native HA fat box bakes from it with the same nativeha-rhel stem.
     base = box.builder_args(box.FLEET["rhel/10-x86_64"], _X86)
@@ -153,7 +161,9 @@ def test_rhel10_base_and_fat_box_take_their_catalog_inputs():
     )
 
 
-def test_build_steps_ubuntu_fat_box_tracks_host_arch_under_kvm(monkeypatch, tmp_path):
+def test_build_steps_ubuntu_fat_box_tracks_host_arch_under_kvm(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setattr(box, "FLEET", box._build_fleet(_ARM))
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     # mq-client bakes mq-resiliency-clients (epic .github#294) and tmp_path is no git
@@ -166,21 +176,25 @@ def test_build_steps_ubuntu_fat_box_tracks_host_arch_under_kvm(monkeypatch, tmp_
     assert argv[argv.index("--dvd") + 1] == "none"
 
 
-def test_build_steps_refuses_base_box_on_arm(monkeypatch, tmp_path):
+def test_build_steps_refuses_base_box_on_arm(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # The x86_64 base box on an arm64 host would be emulated (TCG): refused (#103 D11).
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     with pytest.raises(StepFailedError, match="emulated cross-arch box builds are disabled"):
         box._build_steps([("rhel/9-x86_64", False)], _ARM)
 
 
-def test_build_steps_refuses_rhel_fat_box_on_arm(monkeypatch, tmp_path):
+def test_build_steps_refuses_rhel_fat_box_on_arm(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     with pytest.raises(StepFailedError) as excinfo:
         box._build_steps([("mq-rdqm-rhel9", False)], _ARM)
     assert excinfo.value.exit_code == 2
 
 
-def test_build_steps_tcg_without_kvm(monkeypatch, tmp_path):
+def test_build_steps_tcg_without_kvm(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     no_kvm = HostFacts(arch=X86_64, kvm=False, distro_family="dnf", in_vergil=True, x86_64_v3=False)
     argv = box._build_steps([("rhel/9-x86_64", False)], no_kvm)[0].command.argv
@@ -188,7 +202,7 @@ def test_build_steps_tcg_without_kvm(monkeypatch, tmp_path):
     assert argv[argv.index("--cpu-mode") + 1] == "maximum"
 
 
-def test_builder_args_refuse_a_base_entry_without_point_or_iso():
+def test_builder_args_refuse_a_base_entry_without_point_or_iso() -> None:
     spec = box.FLEET["rhel/9-x86_64"]
     broken = box.BoxSpec(
         name=spec.name,
@@ -202,7 +216,7 @@ def test_builder_args_refuse_a_base_entry_without_point_or_iso():
         box.builder_args(broken, _X86)
 
 
-def test_build_plan_puts_a_local_base_box_first_and_never_forces_it():
+def test_build_plan_puts_a_local_base_box_first_and_never_forces_it() -> None:
     plan = box._build_plan(["mq-rdqm-rhel9", "obs-ubuntu26", "mq-nativeha-rhel9"], force=True)
     assert plan == [
         ("rhel/9-x86_64", False),  # dependency: ensured, never force-rebuilt
@@ -212,20 +226,24 @@ def test_build_plan_puts_a_local_base_box_first_and_never_forces_it():
     ]
 
 
-def _decide(action: str):
+def _decide(action: str) -> Callable[[str], box.BoxDecision]:
     return lambda name: box.BoxDecision(
         name=name, cached=True, age_days=None, hash_match=True, registered=True, action=action
     )
 
 
-def test_build_plan_skips_the_base_box_when_the_fat_box_is_reused(monkeypatch):
+def test_build_plan_skips_the_base_box_when_the_fat_box_is_reused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # A REUSEd fat box never needs its base (build-fatbox.sh only used it on BUILD), so a
     # bootstrap after a VM rebuild does not re-register a base box it will not use.
     monkeypatch.setattr(box, "box_decision", _decide("REUSE"))
     assert box._build_plan(["mq-rdqm-rhel9"], force=False) == [("mq-rdqm-rhel9", False)]
 
 
-def test_build_plan_pulls_the_base_box_when_the_fat_box_will_bake(monkeypatch):
+def test_build_plan_pulls_the_base_box_when_the_fat_box_will_bake(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(box, "box_decision", _decide("BUILD"))
     assert box._build_plan(["mq-rdqm-rhel9", "mq-nativeha-rhel9"], force=False) == [
         ("rhel/9-x86_64", False),
@@ -234,7 +252,7 @@ def test_build_plan_pulls_the_base_box_when_the_fat_box_will_bake(monkeypatch):
     ]
 
 
-def test_build_plan_named_base_box_keeps_its_force():
+def test_build_plan_named_base_box_keeps_its_force() -> None:
     plan = box._build_plan(["mq-rdqm-rhel9", "rhel/9-x86_64"], force=True)
     assert plan == [("mq-rdqm-rhel9", True), ("rhel/9-x86_64", True)]
 
@@ -268,7 +286,7 @@ def _with(args: list[str], flag: str, value: str) -> list[str]:
     return out
 
 
-def test_build_fatbox_requires_bake_flag():
+def test_build_fatbox_requires_bake_flag() -> None:
     # Plan T4: the builder carries no box table, so --bake (and every catalog input) is a
     # required flag; a missing one is a usage error, never a silent default.
     r = _run(
@@ -294,7 +312,7 @@ def test_build_fatbox_requires_bake_flag():
         "--components",
     ],
 )
-def test_each_catalog_flag_is_required(flag, tmp_path):
+def test_each_catalog_flag_is_required(flag: str, tmp_path: Path) -> None:
     r = _run(*_without(fatbox_args("mq-rdqm-rhel9"), flag), "--dry-run", cache_dir=tmp_path)
     assert r.returncode == 2
     assert f"ERROR: {flag} is required" in r.stderr
@@ -309,31 +327,33 @@ def test_each_catalog_flag_is_required(flag, tmp_path):
         ("--dvd", "/abs/x.iso", "--dvd is a filename under build/state/"),
     ],
 )
-def test_invalid_catalog_flag_values_die(flag, value, message, tmp_path):
+def test_invalid_catalog_flag_values_die(
+    flag: str, value: str, message: str, tmp_path: Path
+) -> None:
     r = _run(*_with(fatbox_args("mq-rdqm-rhel9"), flag, value), "--dry-run", cache_dir=tmp_path)
     assert r.returncode == 2
     assert message in r.stderr
 
 
-def test_ubuntu_bake_accepts_no_dvd(tmp_path):
+def test_ubuntu_bake_accepts_no_dvd(tmp_path: Path) -> None:
     r = _run(*fatbox_args("mq-nativeha-ubuntu24"), "--dry-run", cache_dir=tmp_path)
     assert r.returncode == 0, r.stderr
     assert "BUILD" in r.stdout
 
 
-def test_missing_domain_type_dies(tmp_path):
+def test_missing_domain_type_dies(tmp_path: Path) -> None:
     r = _run(*_without(fatbox_args("mq-rdqm-rhel9"), "--domain-type"), cache_dir=tmp_path)
     assert r.returncode != 0
     assert "--domain-type" in r.stderr
 
 
-def test_invalid_cpu_mode_dies(tmp_path):
+def test_invalid_cpu_mode_dies(tmp_path: Path) -> None:
     r = _run(*_with(fatbox_args("mq-rdqm-rhel9"), "--cpu-mode", "bogus"), cache_dir=tmp_path)
     assert r.returncode != 0
     assert "--cpu-mode" in r.stderr
 
 
-def test_unknown_flag_dies(tmp_path):
+def test_unknown_flag_dies(tmp_path: Path) -> None:
     r = _run(*fatbox_args("mq-rdqm-rhel9"), "--x", cache_dir=tmp_path)
     assert r.returncode != 0
     assert "unknown arg: --x" in r.stderr
@@ -371,13 +391,13 @@ def _seed_cached_box(cache_dir: Path, box_name: str, *, age_days: int = 0) -> Pa
     return boxfile
 
 
-def test_dry_run_build_on_clean_cache(tmp_path):
+def test_dry_run_build_on_clean_cache(tmp_path: Path) -> None:
     result = _dry_run(tmp_path / "boxes")
     assert result.returncode == 0
     assert "BUILD" in result.stdout
 
 
-def test_dry_run_reuse_when_matching_hash_cached(tmp_path):
+def test_dry_run_reuse_when_matching_hash_cached(tmp_path: Path) -> None:
     cache_dir = tmp_path / "boxes"
     _seed_cached_box(cache_dir, "mq-rdqm-rhel9")
     result = _dry_run(cache_dir)
@@ -385,7 +405,7 @@ def test_dry_run_reuse_when_matching_hash_cached(tmp_path):
     assert "REUSE" in result.stdout
 
 
-def test_dry_run_rebuild_on_hash_mismatch(tmp_path):
+def test_dry_run_rebuild_on_hash_mismatch(tmp_path: Path) -> None:
     cache_dir = tmp_path / "boxes"
     _seed_cached_box(cache_dir, "mq-rdqm-rhel9")
     (cache_dir / "mq-rdqm-rhel9-x86_64.manifest-hash").write_text("stale-different-hash\n")
@@ -394,7 +414,7 @@ def test_dry_run_rebuild_on_hash_mismatch(tmp_path):
     assert "BUILD" in result.stdout
 
 
-def test_dry_run_rebuild_on_os_repin(tmp_path):
+def test_dry_run_rebuild_on_os_repin(tmp_path: Path) -> None:
     # A re-pin (a new point release) flips the manifest hash, so a cache baked at the old
     # pin is void: BUILD, not REUSE (spec §4.7).
     cache_dir = tmp_path / "boxes"
@@ -405,7 +425,7 @@ def test_dry_run_rebuild_on_os_repin(tmp_path):
     assert "BUILD" in result.stdout
 
 
-def test_dry_run_force_build(tmp_path):
+def test_dry_run_force_build(tmp_path: Path) -> None:
     cache_dir = tmp_path / "boxes"
     _seed_cached_box(cache_dir, "mq-rdqm-rhel9")
     result = _dry_run(cache_dir, "--rebuild-box")
@@ -413,7 +433,7 @@ def test_dry_run_force_build(tmp_path):
     assert "FORCE-BUILD" in result.stdout
 
 
-def test_dry_run_reuse_with_warning_at_seven_days(tmp_path):
+def test_dry_run_reuse_with_warning_at_seven_days(tmp_path: Path) -> None:
     cache_dir = tmp_path / "boxes"
     _seed_cached_box(cache_dir, "mq-rdqm-rhel9", age_days=8)
     result = _dry_run(cache_dir)
@@ -422,7 +442,7 @@ def test_dry_run_reuse_with_warning_at_seven_days(tmp_path):
     assert "NOTICE" in result.stderr
 
 
-def test_dry_run_stale_at_fourteen_days(tmp_path):
+def test_dry_run_stale_at_fourteen_days(tmp_path: Path) -> None:
     cache_dir = tmp_path / "boxes"
     _seed_cached_box(cache_dir, "mq-rdqm-rhel9", age_days=20)
     result = _dry_run(cache_dir)
@@ -430,7 +450,7 @@ def test_dry_run_stale_at_fourteen_days(tmp_path):
     assert "STALE" in result.stdout
 
 
-def test_stale_refused_without_rebuild_flag(tmp_path):
+def test_stale_refused_without_rebuild_flag(tmp_path: Path) -> None:
     # non-dry-run: a >=14d cache with matching hash must refuse (exit non-zero)
     cache_dir = tmp_path / "boxes"
     _seed_cached_box(cache_dir, "mq-rdqm-rhel9", age_days=20)
@@ -442,14 +462,14 @@ def test_stale_refused_without_rebuild_flag(tmp_path):
 # --------------------------------------------------------------------------- #
 # _manifest-hash.sh                                                           #
 # --------------------------------------------------------------------------- #
-def test_manifest_hash_is_stable_and_box_specific():
+def test_manifest_hash_is_stable_and_box_specific() -> None:
     a = _manifest_hash("mq-rdqm-rhel9")
     assert a == _manifest_hash("mq-rdqm-rhel9")  # deterministic
     assert a != _manifest_hash("obs-ubuntu26")  # box (bake playbook) enters the hash
     assert len(a) == 64  # sha256 hex digest
 
 
-def test_manifest_hash_covers_nativeha_rhel_box():
+def test_manifest_hash_covers_nativeha_rhel_box() -> None:
     # #88/#667 + the #649-class guard: the mq-nativeha-rhel9 -> nativeha-rhel stem
     # must digest its own bake-nativeha-rhel.yml + role closure — a deterministic
     # 64-char, box-specific hash.
@@ -459,7 +479,7 @@ def test_manifest_hash_covers_nativeha_rhel_box():
     assert h != _manifest_hash("mq-rdqm-rhel9")  # its own bake playbook enters the hash
 
 
-def test_manifest_hash_covers_ubuntu_mq_boxes():
+def test_manifest_hash_covers_ubuntu_mq_boxes() -> None:
     # #103 T6: mq-nativeha-ubuntu26 -> nativeha-ubuntu and mq-client-ubuntu26 -> mq-ubuntu
     # each digest their own bake playbook + role closure — a deterministic 64-char,
     # box-specific hash (same OS, so only the bake tells them apart).
@@ -481,7 +501,7 @@ def _hash_with(*args: str) -> subprocess.CompletedProcess[str]:
 _NO_COMPONENTS = ["--runtime-pin", "3.14.8+20261003", "--components", ""]
 
 
-def test_manifest_hash_flips_on_os_pin():
+def test_manifest_hash_flips_on_os_pin() -> None:
     # Plan T4: the OS pin (base box + point / box version) enters the digest, so a re-pin
     # forces a rebake.
     stem = ["--bake-stem", "nativeha-ubuntu", "--mq-bearing", "1", *_NO_COMPONENTS]
@@ -491,7 +511,7 @@ def test_manifest_hash_flips_on_os_pin():
     assert a.stdout != b.stdout
 
 
-def test_manifest_hash_requires_a_box():
+def test_manifest_hash_requires_a_box() -> None:
     result = _hash_with()
     assert result.returncode == 2
     assert "<box> is required" in result.stderr
@@ -500,7 +520,7 @@ def test_manifest_hash_requires_a_box():
 @pytest.mark.parametrize(
     "flag", ["--bake-stem", "--mq-bearing", "--os-pin", "--runtime-pin", "--components"]
 )
-def test_manifest_hash_requires_each_flag(flag):
+def test_manifest_hash_requires_each_flag(flag: str) -> None:
     args = ["--bake-stem", "obs", "--mq-bearing", "0", "--os-pin", "x@1", *_NO_COMPONENTS]
     i = args.index(flag)
     result = _hash_with("obs-ubuntu26", *args[:i], *args[i + 2 :])
@@ -508,13 +528,13 @@ def test_manifest_hash_requires_each_flag(flag):
     assert f"ERROR: {flag} is required" in result.stderr
 
 
-def test_manifest_hash_rejects_bad_mq_bearing_and_unknown_flag():
+def test_manifest_hash_rejects_bad_mq_bearing_and_unknown_flag() -> None:
     base = ["obs-ubuntu26", "--bake-stem", "obs", "--os-pin", "x@1", *_NO_COMPONENTS]
     assert "--mq-bearing must be 0 or 1" in _hash_with(*base, "--mq-bearing", "2").stderr
     assert "unknown arg: --x" in _hash_with(*base, "--mq-bearing", "0", "--x").stderr
 
 
-def test_manifest_hash_rejects_unknown_bake_stem():
+def test_manifest_hash_rejects_unknown_bake_stem() -> None:
     # #649: a stem with no bake playbook is a hard error, not a silent empty digest.
     # (Pre-#649 the script dereferenced bake-<full-box>.yml, which existed for NO box,
     # so the bake inputs were silently omitted instead.)
@@ -535,7 +555,7 @@ def _component_hash(pin: str, components: str) -> str:
     return result.stdout.strip()
 
 
-def test_manifest_hash_flips_on_component_tree_change():  # Review Focus 2
+def test_manifest_hash_flips_on_component_tree_change() -> None:  # Review Focus 2
     # The hash keys on the component's SOURCE tree: a committed edit flips it even
     # before the component is rebuilt, so a stale box is never REUSEd.
     pin = "3.14.8+20261003"
@@ -545,19 +565,19 @@ def test_manifest_hash_flips_on_component_tree_change():  # Review Focus 2
     assert _component_hash(pin, "a@1,b@2") == _component_hash(pin, "b@2,a@1")
 
 
-def test_manifest_hash_flips_on_runtime_pin_change():
+def test_manifest_hash_flips_on_runtime_pin_change() -> None:
     assert _component_hash("3.14.8+20261003", "demo@aaa") != _component_hash(
         "3.14.9+20261101", "demo@aaa"
     )
 
 
-def test_manifest_hash_runtime_pin_spares_boxes_baking_no_component():
+def test_manifest_hash_runtime_pin_spares_boxes_baking_no_component() -> None:
     # Like the MQ pin for commons boxes (#1087): a box that bakes no component never
     # bakes the runtime either, so a runtime bump must not spuriously rebake it.
     assert _component_hash("3.14.8+20261003", "") == _component_hash("3.14.9+20261101", "")
 
 
-def test_manifest_hash_requires_runtime_pin_flag():
+def test_manifest_hash_requires_runtime_pin_flag() -> None:
     result = _hash_with(*_OBS, "--components", "demo@aaa")
     assert result.returncode == 2
     assert "ERROR: --runtime-pin is required" in result.stderr
@@ -572,7 +592,9 @@ def test_manifest_hash_requires_runtime_pin_flag():
         ("--components", "demo@xyz", "--components entries are <name>@<tree hash>"),
     ],
 )
-def test_manifest_hash_rejects_malformed_pin_or_components(flag, value, message):
+def test_manifest_hash_rejects_malformed_pin_or_components(
+    flag: str, value: str, message: str
+) -> None:
     args = ["--runtime-pin", "3.14.8+20261003", "--components", "demo@aaa"]
     args[args.index(flag) + 1] = value
     result = _hash_with(*_OBS, *args)
@@ -580,7 +602,7 @@ def test_manifest_hash_rejects_malformed_pin_or_components(flag, value, message)
     assert message in result.stderr
 
 
-def test_manifest_hash_components_needs_a_value():
+def test_manifest_hash_components_needs_a_value() -> None:
     result = _hash_with(*_OBS, "--runtime-pin", "3.14.8+20261003", "--components")
     assert result.returncode == 2
     assert "--components needs a value" in result.stderr
@@ -667,7 +689,7 @@ def _append(path: Path, text: str) -> None:
     path.write_text(path.read_text() + text)
 
 
-def test_manifest_hash_flips_on_bake_playbook_change(tmp_path):
+def test_manifest_hash_flips_on_bake_playbook_change(tmp_path: Path) -> None:
     # Bug (a): the bake playbook content must actually enter the digest.
     root = _fake_bake_repo(tmp_path)
     before = _hash_in(root)
@@ -676,7 +698,7 @@ def test_manifest_hash_flips_on_bake_playbook_change(tmp_path):
     assert _hash_in(root) != before
 
 
-def test_manifest_hash_flips_on_baked_role_task_change(tmp_path):
+def test_manifest_hash_flips_on_baked_role_task_change(tmp_path: Path) -> None:
     # Bug (b), the headline acceptance: editing a baked role's task file flips it.
     root = _fake_bake_repo(tmp_path)
     before = _hash_in(root)
@@ -684,7 +706,7 @@ def test_manifest_hash_flips_on_baked_role_task_change(tmp_path):
     assert _hash_in(root) != before
 
 
-def test_manifest_hash_flips_on_transitively_included_role(tmp_path):
+def test_manifest_hash_flips_on_transitively_included_role(tmp_path: Path) -> None:
     # A role reached only through a NESTED include_role (baked-role -> nested-role)
     # must also enter the digest - the rdqm-install->mq-diag-logging shape a
     # direct-only parse would miss.
@@ -694,7 +716,7 @@ def test_manifest_hash_flips_on_transitively_included_role(tmp_path):
     assert _hash_in(root) != before
 
 
-def test_manifest_hash_stable_on_no_op_and_unbaked_role(tmp_path):
+def test_manifest_hash_stable_on_no_op_and_unbaked_role(tmp_path: Path) -> None:
     # No-op is stable, and a role NO bake playbook reaches (a per-run configure
     # role) does NOT invalidate the box - the precision that keeps configure-role
     # edits from spuriously rebuilding every fat box.
@@ -741,7 +763,7 @@ def _fake_bake_repo_with_pin(tmp_path: Path) -> Path:
     return root
 
 
-def test_manifest_hash_flips_on_pin_change_for_mq_bearing_box(tmp_path):
+def test_manifest_hash_flips_on_pin_change_for_mq_bearing_box(tmp_path: Path) -> None:
     # (a) Acceptance: bumping lab/mq-version flips an MQ-bearing box's digest, so
     # build-fatbox.sh sees CURRENT_HASH != stored and decides BUILD (not REUSE).
     root = _fake_bake_repo_with_pin(tmp_path)
@@ -751,7 +773,7 @@ def test_manifest_hash_flips_on_pin_change_for_mq_bearing_box(tmp_path):
     assert _hash_in(root, "mq-client-ubuntu26") != before  # pin bump forces a rebake
 
 
-def test_manifest_hash_stable_on_pin_change_for_commons_box(tmp_path):
+def test_manifest_hash_stable_on_pin_change_for_commons_box(tmp_path: Path) -> None:
     # (b) Acceptance: the same pin bump leaves a commons (non-MQ) box's digest
     # unchanged, so it stays REUSE — a version change never spuriously rebakes it.
     root = _fake_bake_repo_with_pin(tmp_path)
@@ -760,7 +782,7 @@ def test_manifest_hash_stable_on_pin_change_for_commons_box(tmp_path):
     assert _hash_in(root, "infra-ubuntu26") == before  # commons box untouched
 
 
-def test_manifest_hash_pin_is_box_scoped_not_global(tmp_path):
+def test_manifest_hash_pin_is_box_scoped_not_global(tmp_path: Path) -> None:
     # Guard the scoping directly: at a fixed pin, the MQ-bearing box's digest
     # embeds the pin while the commons box's does not — proven by the fact that
     # only one of them moves when the pin moves (above). Here we also assert the
@@ -806,7 +828,7 @@ def _shared(root: Path, name: str) -> Path:
     return root / "ansible" / "tasks" / name
 
 
-def test_manifest_hash_flips_on_shared_include_change(tmp_path):
+def test_manifest_hash_flips_on_shared_include_change(tmp_path: Path) -> None:
     # The headline acceptance: editing the shared loader a baked role includes flips it.
     root = _fake_repo_with_shared(tmp_path)
     before = _hash_in(root)
@@ -814,7 +836,7 @@ def test_manifest_hash_flips_on_shared_include_change(tmp_path):
     assert _hash_in(root) != before
 
 
-def test_manifest_hash_flips_on_shared_include_move(tmp_path):
+def test_manifest_hash_flips_on_shared_include_move(tmp_path: Path) -> None:
     # Repointing the include at an identical copy under another name flips the hash,
     # and restoring the tree restores it (the digest is a pure function of the tree).
     root = _fake_repo_with_shared(tmp_path)
@@ -830,7 +852,7 @@ def test_manifest_hash_flips_on_shared_include_move(tmp_path):
     assert _hash_in(root) == before  # restoring the tree restores the digest
 
 
-def test_manifest_hash_stable_on_unreferenced_or_commented_shared_file(tmp_path):
+def test_manifest_hash_stable_on_unreferenced_or_commented_shared_file(tmp_path: Path) -> None:
     # A shared file nothing in the closure names stays out, and a path literal only
     # in a COMMENT does not pull a file in (the real vars files mention
     # ansible/tasks/os-vars.yml in their header comments). A literal that names no
@@ -847,7 +869,7 @@ def test_manifest_hash_stable_on_unreferenced_or_commented_shared_file(tmp_path)
     assert _hash_in(root) == before
 
 
-def test_manifest_hash_stable_on_shared_file_only_unbaked_roles_include(tmp_path):
+def test_manifest_hash_stable_on_shared_file_only_unbaked_roles_include(tmp_path: Path) -> None:
     # Precision: a shared file reached only from a role NO bake playbook pulls in
     # (a per-run configure role) does not enter the box's digest.
     root = _fake_repo_with_shared(tmp_path)
@@ -857,7 +879,7 @@ def test_manifest_hash_stable_on_shared_file_only_unbaked_roles_include(tmp_path
     assert _hash_in(root) == before
 
 
-def test_manifest_hash_follows_shared_file_transitively(tmp_path):
+def test_manifest_hash_follows_shared_file_transitively(tmp_path: Path) -> None:
     # A shared file that itself includes another shared file, and include_role's a
     # role nothing else reaches: both are folded in (closure follows the shared edge).
     root = _fake_repo_with_shared(tmp_path)
@@ -877,7 +899,7 @@ def test_manifest_hash_follows_shared_file_transitively(tmp_path):
     assert _hash_in(root) != middle
 
 
-def test_manifest_hash_flips_on_shared_file_the_bake_playbook_includes(tmp_path):
+def test_manifest_hash_flips_on_shared_file_the_bake_playbook_includes(tmp_path: Path) -> None:
     # A bake playbook's own playbook-relative include (tasks/<x>.yml) is digested too.
     root = _fake_repo_with_shared(tmp_path)
     _append(
@@ -915,7 +937,7 @@ def _os_vars_includers(root: Path) -> list[Path]:
     return found
 
 
-def test_manifest_hash_real_os_vars_edit_flips_exactly_the_reaching_boxes(tmp_path):
+def test_manifest_hash_real_os_vars_edit_flips_exactly_the_reaching_boxes(tmp_path: Path) -> None:
     # The acceptance on the REAL tree. The expected set is DERIVED, not hard-coded:
     # the boxes whose digest flips when the roles that include os-vars.yml are edited
     # (the role closure, #649) are exactly the boxes that reach the loader, so they
