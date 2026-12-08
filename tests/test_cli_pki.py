@@ -2,15 +2,8 @@ from __future__ import annotations
 
 import io
 import json
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    import pytest
-
-    from mqlab.runner import CommandRunner
 from rich.console import Console
 from typer.testing import CliRunner
 
@@ -18,6 +11,13 @@ from mqlab import cli
 from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from tests.fakes import RecordingRunner, ScriptedResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+    from mqlab.runner import CommandRunner
 
 # Non-QM entity CNs that must always be present in the rendered output.
 _FIXED_CNS = {"app-client", "mq_prometheus", "mqweb", "svc-responder"}

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import io
 import pathlib
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import yaml
@@ -26,6 +25,8 @@ from mqlab.versions import OsRef
 from tests.fakes import RecordingRunner, ScriptedResult
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import pytest
     from typer.testing import Result
 
