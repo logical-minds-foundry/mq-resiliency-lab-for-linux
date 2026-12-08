@@ -41,7 +41,7 @@ def _rule() -> list[str]:
     return line.split()
 
 
-def test_dropzone_tmpfiles_rule_is_group_writable_setgid():
+def test_dropzone_tmpfiles_rule_is_group_writable_setgid() -> None:
     typ, path, mode, owner, group, *_ = _rule()
     assert typ == "d"  # a directory
     assert path == _DROPZONE
@@ -80,21 +80,21 @@ def _dropzone_file_tasks() -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
-def test_only_the_owner_roles_manage_the_dropzone_dir():
+def test_only_the_owner_roles_manage_the_dropzone_dir() -> None:
     managers = {role for role, _spec in _dropzone_file_tasks()}
     assert managers == _DIR_MANAGERS, (
         f"only {sorted(_DIR_MANAGERS)} may manage {_DROPZONE} (#1378); got {sorted(managers)}"
     )
 
 
-def test_every_dropzone_dir_task_keeps_02775():
+def test_every_dropzone_dir_task_keeps_02775() -> None:
     for role, spec in _dropzone_file_tasks():
         assert spec.get("state") == "directory", role
         assert spec.get("mode") == "02775", f"{role} sets the drop zone to {spec.get('mode')}"
 
 
 @pytest.mark.parametrize("role", _COLLECTOR_ROLES)
-def test_collector_role_asserts_the_dropzone_instead_of_managing_it(role: str):
+def test_collector_role_asserts_the_dropzone_instead_of_managing_it(role: str) -> None:
     tasks = _role_tasks(_ROLES / role)
     # It never sets the dir mode (the #1378 regression: a `file: mode=0755` task).
     assert not [t for t in tasks if (t.get("ansible.builtin.file") or {}).get("path") == _DROPZONE]
@@ -108,14 +108,14 @@ def test_collector_role_asserts_the_dropzone_instead_of_managing_it(role: str):
     assert f"{reg}.stat.mode == '2775'" in checks
 
 
-def test_node_exporter_runs_before_the_collector_roles_in_observability():
+def test_node_exporter_runs_before_the_collector_roles_in_observability() -> None:
     play = yaml.safe_load((_ANSIBLE / "observability.yml").read_text(encoding="utf-8"))[0]
     names = [r if isinstance(r, str) else r["role"] for r in play["roles"]]
     for role in _COLLECTOR_ROLES:
         assert names.index("node-exporter") < names.index(role), role
 
 
-def test_default_acl_grants_node_exporter_read_and_no_world_access():
+def test_default_acl_grants_node_exporter_read_and_no_world_access() -> None:
     tasks = _role_tasks(_ROLES / "node-exporter")
     cmd = next(
         t["ansible.builtin.command"]["cmd"]
@@ -129,6 +129,6 @@ def test_default_acl_grants_node_exporter_read_and_no_world_access():
     assert entries == {"u:node_exporter:r", "g::r", "o::-"}
 
 
-def test_requester_unit_has_no_world_bits_umask():
+def test_requester_unit_has_no_world_bits_umask() -> None:
     unit = _REPO / "components/mq-resiliency-clients/systemd/mq-app-requester.service"
     assert "UMask=0027" in unit.read_text(encoding="utf-8").splitlines()

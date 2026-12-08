@@ -20,7 +20,7 @@ TOPO = {
 }
 
 
-def test_render_emits_file_sd_one_entry_per_node_on_9100():
+def test_render_emits_file_sd_one_entry_per_node_on_9100() -> None:
     from mqlab.scrape import HYPERVISOR_MGMT_IP
 
     out = json.loads(render_scrape_targets(TOPO))
@@ -35,7 +35,7 @@ def test_render_emits_file_sd_one_entry_per_node_on_9100():
     ]
 
 
-def test_includes_the_hypervisor_host_target():
+def test_includes_the_hypervisor_host_target() -> None:
     from mqlab.scrape import HYPERVISOR_MGMT_IP
 
     out = json.loads(render_scrape_targets({"nodes": {}, "groups": {}}))
@@ -45,7 +45,7 @@ def test_includes_the_hypervisor_host_target():
     } in out
 
 
-def test_node_in_multiple_groups_joins_labels_sorted():
+def test_node_in_multiple_groups_joins_labels_sorted() -> None:
     topo = {
         "nodes": {"n1": {"nics": {"net-mgmt": "10.50.0.9"}}},
         "groups": {"z_grp": ["n1"], "a_grp": ["n1"]},
@@ -54,13 +54,13 @@ def test_node_in_multiple_groups_joins_labels_sorted():
     assert out[0]["labels"]["groups"] == "a_grp,z_grp"
 
 
-def test_node_in_no_group_gets_empty_groups_label():
+def test_node_in_no_group_gets_empty_groups_label() -> None:
     topo = {"nodes": {"lonely": {"nics": {"net-mgmt": "10.50.0.8"}}}, "groups": {}}
     out = json.loads(render_scrape_targets(topo))
     assert out[0]["labels"] == {"host": "lonely", "groups": ""}
 
 
-def test_missing_mgmt_ip_raises():
+def test_missing_mgmt_ip_raises() -> None:
     topo = {"nodes": {"bad": {"nics": {}}}, "groups": {}}
     with pytest.raises(ScrapeError, match="no net-mgmt IP: bad"):
         render_scrape_targets(topo)
@@ -99,7 +99,7 @@ MQ_TOPO = {
 }
 
 
-def test_mq_exporter_instances_app_per_stack_plus_one_shared_svc():
+def test_mq_exporter_instances_app_per_stack_plus_one_shared_svc() -> None:
     from mqlab.scrape import mq_exporter_instances
 
     insts = mq_exporter_instances(MQ_TOPO)
@@ -115,7 +115,7 @@ def test_mq_exporter_instances_app_per_stack_plus_one_shared_svc():
     assert all(i["channel"] == "MON.SVRCONN" for i in insts)
 
 
-def test_mq_exporter_instances_scoped_to_one_stack():
+def test_mq_exporter_instances_scoped_to_one_stack() -> None:
     # #503: scoping to a stack yields only that stack's app exporter + the shared svc,
     # never another stack's — so provisioning one stack deploys only its own unit.
     from mqlab.scrape import mq_exporter_instances
@@ -125,14 +125,14 @@ def test_mq_exporter_instances_scoped_to_one_stack():
     assert all(i["stack"] != "nha-x" for i in scoped)
 
 
-def test_mq_exporter_instances_unscoped_matches_default():
+def test_mq_exporter_instances_unscoped_matches_default() -> None:
     # stack=None is the un-scoped full list (unchanged behaviour)
     from mqlab.scrape import mq_exporter_instances
 
     assert mq_exporter_instances(MQ_TOPO, stack=None) == mq_exporter_instances(MQ_TOPO)
 
 
-def test_mq_exporter_instances_scope_to_stack_without_app_yields_only_svc():
+def test_mq_exporter_instances_scope_to_stack_without_app_yields_only_svc() -> None:
     # a stack with no app exporter (reserved) still ensures the shared svc, never others
     from mqlab.scrape import mq_exporter_instances
 
@@ -140,14 +140,14 @@ def test_mq_exporter_instances_scope_to_stack_without_app_yields_only_svc():
     assert [i["role"] for i in scoped] == ["svc"]
 
 
-def test_render_mq_exporters_scoped_to_one_stack():
+def test_render_mq_exporters_scoped_to_one_stack() -> None:
     from mqlab.scrape import render_mq_exporters
 
     data = json.loads(render_mq_exporters(MQ_TOPO, stack="rdqm-rhel"))
     assert {e["stack"] for e in data["mq_exporters"]} == {"rdqm-rhel", "commons"}
 
 
-def test_svc_exporter_conn_matches_its_qm_name_446_regression():
+def test_svc_exporter_conn_matches_its_qm_name_446_regression() -> None:
     """The svc instance's conn must resolve to the QM it names — the #446 bug was
     name (e.g. NHAUSVC) vs address (svc-sim answering as another QM) inconsistency."""
     from mqlab.scrape import mq_exporter_instances
@@ -157,7 +157,7 @@ def test_svc_exporter_conn_matches_its_qm_name_446_regression():
     assert svc["conn"] == "10.60.0.50(1414)"
 
 
-def test_mq_exporter_app_conn_is_vip_or_native_ha_instance_list():
+def test_mq_exporter_app_conn_is_vip_or_native_ha_instance_list() -> None:
     from mqlab.scrape import mq_exporter_instances
 
     by_qm = {i["qm"]: i for i in mq_exporter_instances(MQ_TOPO)}
@@ -171,7 +171,7 @@ def test_mq_exporter_app_conn_is_vip_or_native_ha_instance_list():
     assert "10.10.1." not in by_qm["NHAXAPP"]["conn"]
 
 
-def test_render_mq_scrape_targets_file_sd_on_the_probe():
+def test_render_mq_scrape_targets_file_sd_on_the_probe() -> None:
     from mqlab.scrape import render_mq_scrape_targets
 
     out = json.loads(render_mq_scrape_targets(MQ_TOPO))
@@ -187,7 +187,7 @@ def test_render_mq_scrape_targets_file_sd_on_the_probe():
     }
 
 
-def test_render_mq_exporters_wraps_the_instance_list():
+def test_render_mq_exporters_wraps_the_instance_list() -> None:
     from mqlab.scrape import render_mq_exporters
 
     out = json.loads(render_mq_exporters(MQ_TOPO))
@@ -195,7 +195,7 @@ def test_render_mq_exporters_wraps_the_instance_list():
     assert len(out["mq_exporters"]) == 3  # 2 app + 1 shared svc (#446)
 
 
-def test_app_conn_without_vip_or_cluster_group_is_fail_loud():
+def test_app_conn_without_vip_or_cluster_group_is_fail_loud() -> None:
     from mqlab.scrape import mq_exporter_instances
 
     _ports = {"exporter_app_port": 1}
@@ -208,7 +208,7 @@ def test_app_conn_without_vip_or_cluster_group_is_fail_loud():
         mq_exporter_instances(topo)
 
 
-def test_native_ha_conn_needs_mgmt_ips():
+def test_native_ha_conn_needs_mgmt_ips() -> None:
     from mqlab.scrape import mq_exporter_instances
 
     _ports = {"exporter_app_port": 1}
@@ -221,7 +221,7 @@ def test_native_ha_conn_needs_mgmt_ips():
         mq_exporter_instances(topo)
 
 
-def test_missing_cluster_group_hosts_is_fail_loud():
+def test_missing_cluster_group_hosts_is_fail_loud() -> None:
     from mqlab.scrape import mq_exporter_instances
 
     _ports = {"exporter_app_port": 1}
@@ -234,7 +234,7 @@ def test_missing_cluster_group_hosts_is_fail_loud():
         mq_exporter_instances(topo)
 
 
-def test_svc_exporter_instance_fail_loud_on_incomplete_svc_block():
+def test_svc_exporter_instance_fail_loud_on_incomplete_svc_block() -> None:
     from mqlab.scrape import mq_exporter_instances
 
     # a valid (stackless) topology whose svc: block omits conn/exporter_port must fail
@@ -244,14 +244,14 @@ def test_svc_exporter_instance_fail_loud_on_incomplete_svc_block():
         mq_exporter_instances(topo)
 
 
-def test_render_mq_scrape_targets_needs_a_probe_host():
+def test_render_mq_scrape_targets_needs_a_probe_host() -> None:
     from mqlab.scrape import render_mq_scrape_targets
 
     with pytest.raises(ScrapeError, match="no 'probe' group host"):
         render_mq_scrape_targets({"nodes": {}, "groups": {}, "stacks": {}})
 
 
-def test_lab_mq_renderers_read_the_real_topology():
+def test_lab_mq_renderers_read_the_real_topology() -> None:
     from mqlab.scrape import lab_mq_exporters, lab_mq_scrape_targets
 
     # the real topology renders without error and covers all three canonical stacks

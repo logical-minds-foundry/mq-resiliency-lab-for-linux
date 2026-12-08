@@ -19,7 +19,7 @@ def _topology() -> dict:
     return yaml.safe_load(pathlib.Path("lab/topology.yaml").read_text())
 
 
-def test_nativeha_rhel_stack_uses_mqmonitor_verbs():
+def test_nativeha_rhel_stack_uses_mqmonitor_verbs() -> None:
     stack = lab_stacks()["nativeha-rhel-crr"]
     assert stack.mechanism == "native-ha"
     # lifecycle is the mqmonitor@ systemd unit, NOT endmqm/strmqm/pcs
@@ -32,13 +32,13 @@ def test_nativeha_rhel_stack_uses_mqmonitor_verbs():
     assert "runmqras" in stack.verbs["diagnostics"]["cmd"]
 
 
-def test_nativeha_rhel_declares_its_dr_groups():
+def test_nativeha_rhel_declares_its_dr_groups() -> None:
     # #188: the dr_groups marker names the DR (site-B) group `bootstrap --no-dr` skips.
     # Its presence is the signal that this stack supports HA-only bring-up.
     assert lab_stacks()["nativeha-rhel-crr"].dr_groups == ["nha_rhel_crr_b"]
 
 
-def test_nativeha_rhel_dr_hosts_are_site_b():
+def test_nativeha_rhel_dr_hosts_are_site_b() -> None:
     # #188: the dr_groups marker resolves to exactly the three site-B guests.
     assert stack_dr_hosts("nativeha-rhel-crr") == [
         "nha-rhel-crr-b1",
@@ -47,7 +47,7 @@ def test_nativeha_rhel_dr_hosts_are_site_b():
     ]
 
 
-def test_nativeha_rhel_effective_members_drop_site_b_under_no_dr():
+def test_nativeha_rhel_effective_members_drop_site_b_under_no_dr() -> None:
     # #188: --no-dr brings up the site-A members only; a full bootstrap is unchanged.
     full = stack_members("nativeha-rhel-crr")
     assert full is not None
@@ -58,7 +58,7 @@ def test_nativeha_rhel_effective_members_drop_site_b_under_no_dr():
     assert stack_members_effective("nativeha-rhel-crr", no_dr=False) == full
 
 
-def test_one_consolidated_full_hadr_stack():
+def test_one_consolidated_full_hadr_stack() -> None:
     stacks = lab_stacks()
     s = stacks["nativeha-rhel-crr"]
     # the keystone: both sites (HA + DR) in one stack (#267); commons (svc/app) are
@@ -69,13 +69,13 @@ def test_one_consolidated_full_hadr_stack():
     assert "nativeha_dr" not in stacks
 
 
-def test_platform_qualified_node_groups():
+def test_platform_qualified_node_groups() -> None:
     g = _topology()["groups"]
     assert set(g["nha_rhel_crr_a"]) == {"nha-rhel-crr-a1", "nha-rhel-crr-a2", "nha-rhel-crr-a3"}
     assert set(g["nha_rhel_crr_b"]) == {"nha-rhel-crr-b1", "nha-rhel-crr-b2", "nha-rhel-crr-b3"}
 
 
-def test_nativeha_rhel_nodes_boot_the_baked_fat_box():
+def test_nativeha_rhel_nodes_boot_the_baked_fat_box() -> None:
     # #88/#668: the six nha-rhel-* nodes boot the baked mq-nativeha-rhel9 fat box
     # (not the bare rhel9-x86_64), so a bootstrap skips the MQ install. No kernel pin
     # and no extra_disk — Native HA replicates in MQ's raft log, not DRBD.
@@ -92,7 +92,7 @@ def test_nativeha_rhel_nodes_boot_the_baked_fat_box():
         assert "extra_disk" not in nodes[h]
 
 
-def test_stack_parses_without_a_vip():
+def test_stack_parses_without_a_vip() -> None:
     # Native HA has no floating VIP (multi-instance CONNAME list instead);
     # QmConfig.vip must be optional for the stack to parse.
     s = lab_stacks()["nativeha-rhel-crr"]
@@ -106,7 +106,7 @@ def test_stack_parses_without_a_vip():
 # only the OS, groups, QM names, and provision playbook differ. ---
 
 
-def test_nativeha_ubuntu_stack_uses_mqmonitor_verbs():
+def test_nativeha_ubuntu_stack_uses_mqmonitor_verbs() -> None:
     stack = lab_stacks()["nativeha-ubuntu"]
     assert stack.mechanism == "native-ha"
     assert stack.os_family == "ubuntu"
@@ -119,7 +119,7 @@ def test_nativeha_ubuntu_stack_uses_mqmonitor_verbs():
     assert "runmqras" in stack.verbs["diagnostics"]["cmd"]
 
 
-def test_nativeha_ubuntu_one_consolidated_full_hadr_stack():
+def test_nativeha_ubuntu_one_consolidated_full_hadr_stack() -> None:
     stacks = lab_stacks()
     s = stacks["nativeha-ubuntu"]
     # both sites (HA + DR) in one stack (#267); commons (svc/app) are shared (#350)
@@ -128,18 +128,18 @@ def test_nativeha_ubuntu_one_consolidated_full_hadr_stack():
     assert s.provision == "ansible/site-nativeha-ubuntu.yml"
 
 
-def test_nativeha_ubuntu_declares_its_dr_groups():
+def test_nativeha_ubuntu_declares_its_dr_groups() -> None:
     # #188: the dr_groups marker names the DR (site-B) group `bootstrap --no-dr` skips.
     # Its presence is the signal that this stack supports HA-only bring-up.
     assert lab_stacks()["nativeha-ubuntu"].dr_groups == ["nha_ubuntu_b"]
 
 
-def test_nativeha_ubuntu_dr_hosts_are_site_b():
+def test_nativeha_ubuntu_dr_hosts_are_site_b() -> None:
     # #188: the dr_groups marker resolves to exactly the three site-B guests.
     assert stack_dr_hosts("nativeha-ubuntu") == ["nha-ubuntu-b1", "nha-ubuntu-b2", "nha-ubuntu-b3"]
 
 
-def test_nativeha_ubuntu_effective_members_drop_site_b_under_no_dr():
+def test_nativeha_ubuntu_effective_members_drop_site_b_under_no_dr() -> None:
     # #188: --no-dr brings up the site-A members only; a full bootstrap is unchanged.
     full = stack_members("nativeha-ubuntu")
     assert full is not None
@@ -150,7 +150,7 @@ def test_nativeha_ubuntu_effective_members_drop_site_b_under_no_dr():
     assert stack_members_effective("nativeha-ubuntu", no_dr=False) == full
 
 
-def test_nativeha_ubuntu_node_groups_and_host_resolved_platform():
+def test_nativeha_ubuntu_node_groups_and_host_resolved_platform() -> None:
     topo = _topology()
     g = topo["groups"]
     assert set(g["nha_ubuntu_a"]) == {"nha-ubuntu-a1", "nha-ubuntu-a2", "nha-ubuntu-a3"}
@@ -163,7 +163,7 @@ def test_nativeha_ubuntu_node_groups_and_host_resolved_platform():
     assert cat.oses[cat.default_os("nativeha-ubuntu")].arch_pin is None
 
 
-def test_nativeha_ubuntu_nodes_boot_the_baked_fat_box():
+def test_nativeha_ubuntu_nodes_boot_the_baked_fat_box() -> None:
     # #103 T6: the six nha-ubuntu-* nodes boot the baked, host-resolved mq-nativeha-ubuntu24
     # fat box (not the bare host-resolved Ubuntu base), so a bootstrap skips the MQ install.
     # No extra_disk — Native HA replicates in MQ's raft log, not DRBD (mirrors the RHEL arm).
@@ -180,7 +180,7 @@ def test_nativeha_ubuntu_nodes_boot_the_baked_fat_box():
         assert "extra_disk" not in nodes[h]
 
 
-def test_nativeha_ubuntu_stack_parses_without_a_vip():
+def test_nativeha_ubuntu_stack_parses_without_a_vip() -> None:
     s = lab_stacks()["nativeha-ubuntu"]
     assert s.qm.qm_app == "NHAUAPP"  # short-derived (#351)
     assert s.qm.qm_svc == "SVCQM"  # single shared counterparty (#446)
@@ -188,7 +188,7 @@ def test_nativeha_ubuntu_stack_parses_without_a_vip():
     assert s.qm.vip == ""
 
 
-def test_nativeha_arms_use_collision_free_resources():
+def test_nativeha_arms_use_collision_free_resources() -> None:
     """The two coexisting stacks must not share exporter ports, app_unit, or node IPs."""
     stacks = lab_stacks()
     rhel, ubuntu = stacks["nativeha-rhel-crr"], stacks["nativeha-ubuntu"]

@@ -5,6 +5,7 @@ order (#343/#350)."""
 from __future__ import annotations
 
 import io
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 
@@ -13,6 +14,11 @@ from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from mqlab.versions import load_catalog
 from tests.fakes import RecordingRunner, ScriptedResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 class _NoPause:
@@ -29,7 +35,7 @@ def _deps(runner: RecordingRunner) -> cli.Deps:
     )
 
 
-def _seed(tmp_path) -> None:
+def _seed(tmp_path: Path) -> None:
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(
         "nodes:\n"
@@ -40,7 +46,9 @@ def _seed(tmp_path) -> None:
     )
 
 
-def test_ensure_prereqs_for_commons_runs_mq_then_galaxy_then_pki(monkeypatch, tmp_path):
+def test_ensure_prereqs_for_commons_runs_mq_then_galaxy_then_pki(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     ensured: list[tuple[set[str], str]] = []

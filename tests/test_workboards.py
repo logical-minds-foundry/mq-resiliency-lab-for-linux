@@ -10,6 +10,7 @@ stay lab-object-driven; this module layers portability on top of their primitive
 from __future__ import annotations
 
 import json
+from typing import TYPE_CHECKING, Any
 
 from mqlab.workboards import (
     WORK_BOARD_BUILDERS,
@@ -21,16 +22,19 @@ from mqlab.workboards import (
     write_work_dashboards,
 )
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 # Lab-specific names that must NEVER leak into a portable board (the anti-contract).
 _LAB_NAMES = ("NHAUAPP", "NHARCAPP", "SVCQM", "RDQMAPP", "APP.REPLY", "APP.SVRCONN")
 
 
-def _all_datasources(board):
+def _all_datasources(board: dict[str, Any]) -> list[dict[str, Any]]:
     """Every datasource dict on the board — panel-level, target-level, recursively into
     collapsed row children."""
     found = []
 
-    def walk(panels):
+    def walk(panels: list[dict[str, Any]]) -> None:
         for p in panels:
             if "datasource" in p:
                 found.append(p["datasource"])
@@ -46,7 +50,7 @@ def _all_datasources(board):
 # ── tmpl_var ──────────────────────────────────────────────────────────────────
 
 
-def test_tmpl_var_query_defaults_reference_the_datasource_variable():
+def test_tmpl_var_query_defaults_reference_the_datasource_variable() -> None:
     var = tmpl_var("qmgr", "label_values(ibmmq_qmgr_status, qmgr)")
     assert var["name"] == "qmgr"
     assert var["type"] == "query"
@@ -57,7 +61,7 @@ def test_tmpl_var_query_defaults_reference_the_datasource_variable():
     assert var["current"] == {}
 
 
-def test_tmpl_var_honours_overrides():
+def test_tmpl_var_honours_overrides() -> None:
     var = tmpl_var(
         "queue",
         "label_values(ibmmq_queue_depth, queue)",
@@ -74,7 +78,7 @@ def test_tmpl_var_honours_overrides():
     assert var["current"] == {"text": "APP.REPLY", "value": "APP.REPLY"}
 
 
-def test_tmpl_var_datasource_type_carries_no_datasource_field():
+def test_tmpl_var_datasource_type_carries_no_datasource_field() -> None:
     # the datasource picker variable is itself the source of ${datasource}, so it must
     # not reference one (that would be circular); its query is the plugin id.
     var = tmpl_var("datasource", "prometheus", var_type="datasource", label="Data source")
@@ -83,7 +87,7 @@ def test_tmpl_var_datasource_type_carries_no_datasource_field():
     assert "datasource" not in var
 
 
-def test_datasource_var_and_qmgr_var_helpers():
+def test_datasource_var_and_qmgr_var_helpers() -> None:
     ds = datasource_var()
     assert ds["name"] == "datasource"
     assert ds["type"] == "datasource"
@@ -97,7 +101,7 @@ def test_datasource_var_and_qmgr_var_helpers():
 # ── portable_dashboard: the portability contract ────────────────────────────────
 
 
-def _example_panels():
+def _example_panels() -> list[dict[str, Any]]:
     """A throwaway mixed-panel board that exercises every datasource site: a panel with a
     lab prometheus datasource + targets, a target that carries no datasource, a text panel
     with no datasource at all, and a collapsed row whose child rides a lab Loki datasource."""
@@ -140,7 +144,7 @@ def _example_panels():
     ]
 
 
-def test_portable_dashboard_has_no_hardcoded_datasource_uid():
+def test_portable_dashboard_has_no_hardcoded_datasource_uid() -> None:
     board = portable_dashboard("Example", "work-example", _example_panels(), [datasource_var()])
     dsx = _all_datasources(board)
     assert dsx, "expected datasources on the example board"
@@ -152,7 +156,7 @@ def test_portable_dashboard_has_no_hardcoded_datasource_uid():
     assert {"type": "loki", "uid": "${loki}"} in dsx
 
 
-def test_portable_dashboard_strips_lab_object_names():
+def test_portable_dashboard_strips_lab_object_names() -> None:
     # the lab QM name baked into the example expr must not survive into a portable board's
     # datasource wiring; the expr text is the caller's to template with $qmgr, but the
     # datasources themselves must be portable regardless.
@@ -162,14 +166,14 @@ def test_portable_dashboard_strips_lab_object_names():
         assert ds["uid"] in ("${datasource}", "${loki}"), ds
 
 
-def test_portable_dashboard_does_not_mutate_the_caller_panels():
+def test_portable_dashboard_does_not_mutate_the_caller_panels() -> None:
     panels = _example_panels()
     portable_dashboard("Example", "work-example", panels, [datasource_var()])
     # the original lab datasource is untouched (deep-copied before rewriting)
     assert panels[1]["datasource"] == {"type": "prometheus", "uid": "prometheus"}
 
 
-def test_portable_dashboard_shape_and_default_tags():
+def test_portable_dashboard_shape_and_default_tags() -> None:
     board = portable_dashboard("Example", "work-example", _example_panels(), [datasource_var()])
     assert board["uid"] == "work-example"
     assert board["title"] == "Example"
@@ -178,7 +182,7 @@ def test_portable_dashboard_shape_and_default_tags():
     assert board["tags"] == ["work", "portable"]
 
 
-def test_portable_dashboard_accepts_custom_tags():
+def test_portable_dashboard_accepts_custom_tags() -> None:
     board = portable_dashboard(
         "Example", "work-example", _example_panels(), [datasource_var()], tags=["custom"]
     )
@@ -188,7 +192,7 @@ def test_portable_dashboard_accepts_custom_tags():
 # ── the seeded work-edition boards ──────────────────────────────────────────────
 
 
-def test_work_boards_are_registered_and_render_portable():
+def test_work_boards_are_registered_and_render_portable() -> None:
     assert WORK_BOARD_BUILDERS, "expected at least one work-edition board builder"
     for build in WORK_BOARD_BUILDERS:
         board = build()
@@ -206,7 +210,7 @@ def test_work_boards_are_registered_and_render_portable():
         assert "$qmgr" in blob
 
 
-def test_work_dashboard_paths_use_the_board_uid_as_the_filename(tmp_path):
+def test_work_dashboard_paths_use_the_board_uid_as_the_filename(tmp_path: Path) -> None:
     pairs = work_dashboard_paths_and_texts(tmp_path)
     assert pairs
     for path, text in pairs:
@@ -215,7 +219,7 @@ def test_work_dashboard_paths_use_the_board_uid_as_the_filename(tmp_path):
         assert path.parent == tmp_path
 
 
-def test_write_work_dashboards_writes_files_under_out_dir(tmp_path):
+def test_write_work_dashboards_writes_files_under_out_dir(tmp_path: Path) -> None:
     out_dir = tmp_path / "grafana" / "work-edition"
     paths = write_work_dashboards(out_dir)
     assert paths

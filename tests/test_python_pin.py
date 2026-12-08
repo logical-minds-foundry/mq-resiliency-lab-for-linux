@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import tomllib
 from pathlib import Path
+from typing import Any
 
 from mqlab import launcher
 
@@ -25,7 +26,7 @@ PYPROJECT = REPO_ROOT / "pyproject.toml"
 VERGIL_TOML = REPO_ROOT / "vergil.toml"
 
 
-def _pyproject():
+def _pyproject() -> dict[str, Any]:
     return tomllib.loads(PYPROJECT.read_text())
 
 

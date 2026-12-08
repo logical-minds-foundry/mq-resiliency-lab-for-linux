@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 
@@ -8,6 +9,11 @@ from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from mqlab.vmstatus import vm_status_core
 from tests.fakes import RecordingRunner, ScriptedResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 SAMPLE = """\
  Id   Name             State
@@ -17,7 +23,9 @@ SAMPLE = """\
 """
 
 
-def test_vm_status_core_renders_full_fleet_and_tees(monkeypatch, tmp_path):
+def test_vm_status_core_renders_full_fleet_and_tees(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(
@@ -50,7 +58,9 @@ def test_vm_status_core_renders_full_fleet_and_tees(monkeypatch, tmp_path):
     assert "lab_nha-ubuntu-b1 running" in body  # raw rows teed to the transcript
 
 
-def test_vm_status_core_filters_to_given_guests(monkeypatch, tmp_path):
+def test_vm_status_core_filters_to_given_guests(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(

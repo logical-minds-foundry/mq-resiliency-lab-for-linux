@@ -27,7 +27,7 @@ def _completed(
     )
 
 
-def test_sync_runs_when_uv_present(capsys):
+def test_sync_runs_when_uv_present(capsys: pytest.CaptureFixture[str]) -> None:
     calls: list[str] = []
 
     def run(uv: str) -> subprocess.CompletedProcess[str]:
@@ -40,7 +40,7 @@ def test_sync_runs_when_uv_present(capsys):
     assert "syncing lab environment" in capsys.readouterr().err
 
 
-def test_uv_not_found_warns_and_continues(capsys):
+def test_uv_not_found_warns_and_continues(capsys: pytest.CaptureFixture[str]) -> None:
     def run(_uv: str) -> subprocess.CompletedProcess[str]:
         pytest.fail("uv sync must not run when uv is absent")
 
@@ -52,7 +52,7 @@ def test_uv_not_found_warns_and_continues(capsys):
     assert "not found on PATH" in err
 
 
-def test_sync_failure_surfaces_and_exits(capsys):
+def test_sync_failure_surfaces_and_exits(capsys: pytest.CaptureFixture[str]) -> None:
     def run(_uv: str) -> subprocess.CompletedProcess[str]:
         return _completed(2, stderr="No solution found when resolving dependencies")
 
@@ -65,7 +65,7 @@ def test_sync_failure_surfaces_and_exits(capsys):
     assert "No solution found when resolving dependencies" in err
 
 
-def test_sync_failure_falls_back_to_stdout(capsys):
+def test_sync_failure_falls_back_to_stdout(capsys: pytest.CaptureFixture[str]) -> None:
     # When uv wrote its diagnosis to stdout rather than stderr, it is still surfaced.
     def run(_uv: str) -> subprocess.CompletedProcess[str]:
         return _completed(1, stdout="lockfile mismatch")
@@ -77,13 +77,13 @@ def test_sync_failure_falls_back_to_stdout(capsys):
     assert "lockfile mismatch" in capsys.readouterr().err
 
 
-def test_default_run_seam_targets_uv_sync(monkeypatch):
+def test_default_run_seam_targets_uv_sync(monkeypatch: pytest.MonkeyPatch) -> None:
     # The default subprocess seam is a real call (excluded from coverage); assert its
     # shape by confirming the helper hands `<uv> sync` to subprocess.run in repo_root.
     seen: list[list[str]] = []
     stdins: list[object] = []
 
-    def fake_run(argv, **kwargs):  # noqa: ANN001, ANN003 - test double for subprocess.run
+    def fake_run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         seen.append(argv)
         stdins.append(kwargs.get("stdin"))
         return _completed(0)

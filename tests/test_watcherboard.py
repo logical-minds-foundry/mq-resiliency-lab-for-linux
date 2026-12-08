@@ -129,12 +129,12 @@ def _row_labels(panels: list[dict]) -> list[str]:
     return labels
 
 
-def test_uid_is_pinned():
+def test_uid_is_pinned() -> None:
     assert DASHBOARD_UID == "lab-watcher"
     assert build_watcher(FIXTURE)["uid"] == "lab-watcher"
 
 
-def test_a_support_row_per_support_host_in_curated_order():
+def test_a_support_row_per_support_host_in_curated_order() -> None:
     d = build_watcher(FIXTURE)
     # every commons support host has a row (identified by its column-2 label), in order
     labels = _row_labels(d["panels"])
@@ -146,7 +146,7 @@ def test_a_support_row_per_support_host_in_curated_order():
     assert len(_stripes(d["panels"])) == len(SUPPORT_HOSTS) + 2
 
 
-def test_support_row_carries_all_instrument_columns():
+def test_support_row_carries_all_instrument_columns() -> None:
     d = build_watcher(FIXTURE)
     # the obs host's row: up stripe · service pill · CPU · mem · uptime (all host-scoped)
     blob = " ".join(e for e in _exprs(d["panels"]) if 'host="obs"' in e)
@@ -158,7 +158,7 @@ def test_support_row_carries_all_instrument_columns():
     assert "node_time_seconds" in blob and "node_boot_time_seconds" in blob
 
 
-def test_defining_service_pill_is_role_specific():
+def test_defining_service_pill_is_role_specific() -> None:
     d = build_watcher(FIXTURE)
     blob = json.dumps(d["panels"])
     # DNS hosts watch named/bind9; obs watches prometheus+grafana; probe/svc watch the
@@ -168,7 +168,7 @@ def test_defining_service_pill_is_role_specific():
     assert "mq-app-requester" in blob
 
 
-def test_domain_metric_is_the_roles_one_signal():
+def test_domain_metric_is_the_roles_one_signal() -> None:
     d = build_watcher(FIXTURE)
     exprs = " ".join(_exprs(d["panels"]))
     assert "count(up == 1)" in exprs  # obs scrape targets N/M
@@ -181,7 +181,7 @@ def test_domain_metric_is_the_roles_one_signal():
     assert "lab_dns_queries_total" in exprs  # DNS q/s (future bind exporter, object-driven)
 
 
-def test_no_hardcoded_host_literals_hosts_come_from_groups():
+def test_no_hardcoded_host_literals_hosts_come_from_groups() -> None:
     # rename a support host in the topology → the board follows it (nothing hardcoded)
     topo = json.loads(json.dumps(FIXTURE))
     topo["groups"]["obs_box"] = ["obs-renamed"]
@@ -190,14 +190,14 @@ def test_no_hardcoded_host_literals_hosts_come_from_groups():
     assert "obs-renamed" in labels and "obs" not in labels
 
 
-def test_a_stack_rollup_row_per_stack():
+def test_a_stack_rollup_row_per_stack() -> None:
     d = build_watcher(FIXTURE)
     labels = _row_labels(d["panels"])
     # the stack rows follow the support rows; one per stack, keyed by stack name
     assert "nativeha-ubuntu" in labels and "rdqm-rhel" in labels
 
 
-def test_stack_owner_resource_is_the_short_derived_qm():
+def test_stack_owner_resource_is_the_short_derived_qm() -> None:
     d = build_watcher(FIXTURE)
     exprs = " ".join(_exprs(d["panels"]))
     # every stack owns its QM by the short-derived QM name (#351).
@@ -205,7 +205,7 @@ def test_stack_owner_resource_is_the_short_derived_qm():
     assert 'cluster_resource_owner{resource="RDQMAPP"' in exprs
 
 
-def test_stack_shows_both_sites():
+def test_stack_shows_both_sites() -> None:
     d = build_watcher(FIXTURE)
     blob = json.dumps(d["panels"])
     # both sites are shown (live + DR), each scoped to its own site group
@@ -213,7 +213,7 @@ def test_stack_shows_both_sites():
     assert "cluster_node_online" in blob  # per-site node health rollup
 
 
-def test_stack_flow_and_drill_link():
+def test_stack_flow_and_drill_link() -> None:
     d = build_watcher(FIXTURE)
     # flow = the app round-trip rate; drill ↗ links to each stack's existing cockpit uid
     exprs = " ".join(_exprs(d["panels"]))
@@ -223,7 +223,7 @@ def test_stack_flow_and_drill_link():
     assert "/d/lab-rdqm-rhel-cluster" in links  # rdqm cockpit
 
 
-def test_object_driven_absence_never_reads_healthy():
+def test_object_driven_absence_never_reads_healthy() -> None:
     # every stripe/service/owner tile carries the STALE special mapping: a missing signal
     # is a coloured absence, the row stays put (the dashboard.py convention).
     d = build_watcher(FIXTURE)
@@ -242,7 +242,7 @@ def test_object_driven_absence_never_reads_healthy():
     assert any('up{job="node"' in t["expr"] for p in stale_tiles for t in p.get("targets", []))
 
 
-def test_section_headers_and_banner_present():
+def test_section_headers_and_banner_present() -> None:
     d = build_watcher(FIXTURE)
     assert any(p["type"] == "text" for p in d["panels"])  # title banner
     row_titles = [p["title"] for p in d["panels"] if p["type"] == "row"]
@@ -250,7 +250,7 @@ def test_section_headers_and_banner_present():
     assert any(t.startswith("②") for t in row_titles)  # ② Stacks
 
 
-def test_empty_topology_still_renders_uid_and_headers():
+def test_empty_topology_still_renders_uid_and_headers() -> None:
     d = build_watcher(EMPTY)
     assert d["uid"] == "lab-watcher"
     # no support/stack rows (no stripes, no identity labels), but banner + headers render
@@ -259,7 +259,7 @@ def test_empty_topology_still_renders_uid_and_headers():
     assert any(p["type"] == "row" for p in d["panels"])
 
 
-def test_edge_empty_support_group_and_groupless_stack():
+def test_edge_empty_support_group_and_groupless_stack() -> None:
     d = build_watcher(EDGE)
     labels = _row_labels(d["panels"])
     # the empty obs/probe/svc/app groups yield no support rows; infra still does
@@ -269,13 +269,13 @@ def test_edge_empty_support_group_and_groupless_stack():
     assert "nativeha-rhel-crr" in labels
 
 
-def test_dashboard_path_is_under_work_grafana_dashboards():
+def test_dashboard_path_is_under_work_grafana_dashboards() -> None:
     p = watcher_dashboard_path()
     assert p.name == "lab-watcher.json"
     assert p.parent.parts[-2:] == ("grafana", "dashboards")
 
 
-def test_real_topology_renders_a_valid_watcher_board():
+def test_real_topology_renders_a_valid_watcher_board() -> None:
     dash = json.loads(lab_watcher_dashboard())
     assert dash["uid"] == "lab-watcher"
     labels = _row_labels(dash["panels"])
@@ -288,7 +288,7 @@ def test_real_topology_renders_a_valid_watcher_board():
         assert stack in labels, f"real topology: no stack row for {stack}"
 
 
-def test_site_node_count_dedups_by_member_before_summing():
+def test_site_node_count_dedups_by_member_before_summing() -> None:
     # Regression: the state collector runs on a 5s timer per cluster node and each tick
     # emits the FULL membership, so a bare sum(cluster_node_online{...}) multiplies
     # (a healthy 3-node site reads ~9). The per-site "n" count tile must dedup by the
@@ -306,7 +306,7 @@ def test_site_node_count_dedups_by_member_before_summing():
         assert "max by (member)" in expr, f"count tile not deduped by member before summing: {expr}"
 
 
-def test_support_and_stack_column_grids_are_contiguous_and_sum_to_24():
+def test_support_and_stack_column_grids_are_contiguous_and_sum_to_24() -> None:
     for cols in (_SUPPORT_COLS, _STACK_COLS):
         cursor = 0
         for x, w in cols.values():
@@ -315,7 +315,7 @@ def test_support_and_stack_column_grids_are_contiguous_and_sum_to_24():
         assert cursor == 24, f"column grid does not sum to 24 cols: got {cursor}"
 
 
-def test_real_topology_every_stack_drill_link_resolves_to_a_cockpit():
+def test_real_topology_every_stack_drill_link_resolves_to_a_cockpit() -> None:
     # every real stack row resolves to its cockpit uid, derived as lab-<stack>-cluster
     # (#59) — one identifier, so there is no map to fall out of sync and no "/d/" dead
     # link. Each stack row emits exactly one drill (linked) panel, in the same order as
@@ -331,7 +331,7 @@ def test_real_topology_every_stack_drill_link_resolves_to_a_cockpit():
         assert url == f"/d/lab-{stack}-cluster", f"stack {stack} drill link uid mismatch: {url}"
 
 
-def test_uptime_is_informational_never_a_health_colour():
+def test_uptime_is_informational_never_a_health_colour() -> None:
     # Regression (#502): uptime is time-since-boot in SECONDS; with no explicit thresholds
     # Grafana's default (red at >= 80) painted a healthy 2-hour uptime RED on every host.
     # Uptime is informational, so it now carries a deliberate neutral colour — never red.
@@ -343,7 +343,7 @@ def test_uptime_is_informational_never_a_health_colour():
         assert all(step["color"] != "red" for step in _thresholds(t))
 
 
-def test_cpu_and_mem_carry_deliberate_utilisation_thresholds():
+def test_cpu_and_mem_carry_deliberate_utilisation_thresholds() -> None:
     # CPU/mem must not depend on Grafana's accidental red-at-80 default either; they get an
     # explicit utilisation ramp (green -> amber 75 -> red 90) (#502).
     d = build_watcher(FIXTURE)
@@ -354,7 +354,7 @@ def test_cpu_and_mem_carry_deliberate_utilisation_thresholds():
             assert _thresholds(t) == _UTIL, (title, t)
 
 
-def test_informational_domain_tiles_are_neutral_not_accidental_red():
+def test_informational_domain_tiles_are_neutral_not_accidental_red() -> None:
     # the count/rate domain tiles (obs scrape, probe exporters, app round-trip, DNS q/s)
     # are informational values — deliberate neutral colour, not the red-at-80 accident.
     d = build_watcher(FIXTURE)
@@ -365,7 +365,7 @@ def test_informational_domain_tiles_are_neutral_not_accidental_red():
             assert _thresholds(t) == _NEUTRAL, (title, t)
 
 
-def test_svc_domain_is_a_qm_health_pill_not_a_queue_depth():
+def test_svc_domain_is_a_qm_health_pill_not_a_queue_depth() -> None:
     # #502: the SVC tile reports whether the counterparty QM is running (shared qmgr-status
     # signal, object-driven `or vector(-1)`), coloured by the running/stopped mappings —
     # NOT a meaningless max-queue-depth number inheriting the red-at-80 accident.
@@ -382,7 +382,7 @@ def test_svc_domain_is_a_qm_health_pill_not_a_queue_depth():
     assert opts["-1"]["text"] == "No status"
 
 
-def test_status_stripes_carry_no_title_state_only_leftmost_column():
+def test_status_stripes_carry_no_title_state_only_leftmost_column() -> None:
     # #505: the leftmost column is a state-only block — no redundant, Grafana-truncated row
     # name. Every support host and every stack stripe has an empty title.
     d = build_watcher(FIXTURE)
@@ -396,7 +396,7 @@ def _bold_texts(panels: list[dict]) -> str:
     return " ".join(_identity_contents(panels))
 
 
-def test_stack_row_carries_its_full_name_in_column_two():
+def test_stack_row_carries_its_full_name_in_column_two() -> None:
     # #505: with the stripe title blanked, the stack name must live in column 2 alongside the
     # mechanism ("**name**<br/>mechanism", mirroring the support rows).
     blob = _bold_texts(build_watcher(FIXTURE)["panels"])
@@ -404,7 +404,7 @@ def test_stack_row_carries_its_full_name_in_column_two():
     assert "**rdqm-rhel**<br/>rdqm" in blob
 
 
-def test_both_native_ha_stacks_are_distinguishable_in_real_topology():
+def test_both_native_ha_stacks_are_distinguishable_in_real_topology() -> None:
     # #505 motivation: the old truncated stripe collapsed nativeha-rhel-crr and nativeha-ubuntu
     # to an ambiguous "nati…"; the column-2 name now tells them apart.
     blob = _bold_texts(json.loads(lab_watcher_dashboard())["panels"])

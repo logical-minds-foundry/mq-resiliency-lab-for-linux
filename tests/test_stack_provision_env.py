@@ -35,7 +35,7 @@ class _NoPause:
         return None
 
 
-def _deps(runner):
+def _deps(runner: RecordingRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -63,14 +63,14 @@ _TOPO = (
 
 
 @pytest.fixture
-def lab(monkeypatch, tmp_path: Path) -> Path:
+def lab(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(_TOPO)
     return tmp_path
 
 
-def _probe(states):
+def _probe(states: dict[str, str]) -> ScriptedResult:
     lines = [" Id   Name        State", "----"]
     lines += [f" -    lab_{g}    {st}" for g, st in states.items()]
     return ScriptedResult(lines)
@@ -82,7 +82,7 @@ _ALL_UP = {"nha-ubuntu-a1": "running", "nha-ubuntu-b1": "running"}
 # --- the shared env -----------------------------------------------------------------
 
 
-def test_stack_provision_env_sources_every_secret_and_the_mqweb_state_dir(lab):
+def test_stack_provision_env_sources_every_secret_and_the_mqweb_state_dir(lab: Path) -> None:
     runner = RecordingRunner(results=[ScriptedResult(["  hapw  "]), ScriptedResult(["aes"])])
     env = cli._stack_provision_env(_deps(runner), cli.lab_stacks()["nativeha-ubuntu"])
     assert env == {
@@ -98,7 +98,7 @@ def test_stack_provision_env_sources_every_secret_and_the_mqweb_state_dir(lab):
     ]
 
 
-def test_stack_provision_env_fails_loud_when_a_secret_cannot_be_sourced(lab):
+def test_stack_provision_env_fails_loud_when_a_secret_cannot_be_sourced(lab: Path) -> None:
     runner = RecordingRunner(results=[ScriptedResult(["boom"], exit_code=1)])
     with pytest.raises(typer.Exit):
         cli._stack_provision_env(_deps(runner), cli.lab_stacks()["nativeha-ubuntu"])
@@ -107,7 +107,9 @@ def test_stack_provision_env_fails_loud_when_a_secret_cannot_be_sourced(lab):
 # --- qm create ----------------------------------------------------------------------
 
 
-def test_qm_create_runs_the_playbook_with_the_provision_env(monkeypatch, lab):
+def test_qm_create_runs_the_playbook_with_the_provision_env(
+    monkeypatch: pytest.MonkeyPatch, lab: Path
+) -> None:
     monkeypatch.setenv("MQWEB_STATE_DIR", "untouched")
     monkeypatch.setattr(cli, "_source_secret", lambda deps, name: f"v-{name}")
     runner = RecordingRunner(results=[_probe(_ALL_UP), ScriptedResult([])])
@@ -126,7 +128,9 @@ def test_qm_create_runs_the_playbook_with_the_provision_env(monkeypatch, lab):
     assert "MQWEB_AES_PASSPHRASE" not in os.environ
 
 
-def test_qm_create_with_members_down_sources_no_secrets(monkeypatch, lab):
+def test_qm_create_with_members_down_sources_no_secrets(
+    monkeypatch: pytest.MonkeyPatch, lab: Path
+) -> None:
     sourced: list[str] = []
     monkeypatch.setattr(cli, "_source_secret", lambda deps, name: sourced.append(name) or "x")
     runner = RecordingRunner(results=[_probe({"nha-ubuntu-a1": "running"})])
@@ -136,7 +140,9 @@ def test_qm_create_with_members_down_sources_no_secrets(monkeypatch, lab):
     assert sourced == []
 
 
-def test_qm_create_stops_when_a_secret_cannot_be_sourced(monkeypatch, lab):
+def test_qm_create_stops_when_a_secret_cannot_be_sourced(
+    monkeypatch: pytest.MonkeyPatch, lab: Path
+) -> None:
     runner = RecordingRunner(
         results=[_probe(_ALL_UP), ScriptedResult(["boom"], exit_code=1)]  # lab-secret.sh
     )
@@ -149,7 +155,9 @@ def test_qm_create_stops_when_a_secret_cannot_be_sourced(monkeypatch, lab):
 # --- vm provision-env ---------------------------------------------------------------
 
 
-def test_vm_provision_env_prints_shell_exports_that_round_trip(monkeypatch, lab):
+def test_vm_provision_env_prints_shell_exports_that_round_trip(
+    monkeypatch: pytest.MonkeyPatch, lab: Path
+) -> None:
     tricky = "it's a $ecret; `x`"
     values = {"cluster_password": tricky, "mqweb_aes_passphrase": "aes"}
     monkeypatch.setattr(cli, "_source_secret", lambda deps, name: values[name])
@@ -173,14 +181,16 @@ def test_vm_provision_env_prints_shell_exports_that_round_trip(monkeypatch, lab)
     assert out.stdout.splitlines() == [tricky, str(paths.state("mqweb"))]
 
 
-def test_vm_provision_env_unknown_stack_exits_2(lab):
+def test_vm_provision_env_unknown_stack_exits_2(lab: Path) -> None:
     result = CliRunner().invoke(cli.app, ["vm", "provision-env", "nope"])
     assert result.exit_code == 2
     assert result.stdout == ""
     assert "no stack named 'nope'" in result.stderr
 
 
-def test_vm_provision_env_prints_nothing_when_a_secret_fails(monkeypatch, lab):
+def test_vm_provision_env_prints_nothing_when_a_secret_fails(
+    monkeypatch: pytest.MonkeyPatch, lab: Path
+) -> None:
     runner = RecordingRunner(results=[ScriptedResult(["boom"], exit_code=1)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
     result = CliRunner().invoke(cli.app, ["vm", "provision-env", "nativeha-ubuntu"])

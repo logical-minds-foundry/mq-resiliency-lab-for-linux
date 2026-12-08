@@ -61,7 +61,7 @@ def hits(repo: Path) -> list[str]:
     return found
 
 
-def test_allowlist_is_history_only():
+def test_allowlist_is_history_only() -> None:
     assert _is_historical("docs/specs/x.md")
     assert _is_historical("docs/reports/assets/guest-runtime-spike/spike.yml")
     assert _is_historical("tests/test_no_pymqi_refs.py")
@@ -70,7 +70,7 @@ def test_allowlist_is_history_only():
     assert not _is_historical("components/mq-resiliency-clients/src/mqrc/selfcheck.py")
 
 
-def test_scan_finds_a_planted_reference(tmp_path):
+def test_scan_finds_a_planted_reference(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # noqa: S603,S607
     (tmp_path / "docs" / "specs").mkdir(parents=True)
     (tmp_path / "a.py").write_text("import os\nimport PyMQI\n")
@@ -79,11 +79,11 @@ def test_scan_finds_a_planted_reference(tmp_path):
     assert hits(tmp_path) == ["a.py:2"]
 
 
-def test_scan_reports_a_git_failure(tmp_path):
+def test_scan_reports_a_git_failure(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="git ls-files failed"):
         hits(tmp_path)  # not a git repo
 
 
-def test_no_pymqi_reference_outside_history():
+def test_no_pymqi_reference_outside_history() -> None:
     found = hits(repo_root())
     assert not found, "pymqi references outside history (reword at source):\n" + "\n".join(found)
