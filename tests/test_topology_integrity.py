@@ -19,26 +19,26 @@ def _lab_groups() -> dict[str, list[str]]:
     return {g: list(h) for g, h in (topo.get("groups") or {}).items()}
 
 
-def test_real_topology_renders_without_error():
+def test_real_topology_renders_without_error() -> None:
     out = lab_inventory()  # raises InventoryError on any integrity problem
     assert "[all:vars]" in out
     assert out.endswith("ansible_python_interpreter=/usr/bin/python3\n")
 
 
-def test_real_topology_renders_roster():
+def test_real_topology_renders_roster() -> None:
     out = lab_roster()  # raises RosterError on any integrity problem
     assert out.startswith("# salt-ssh roster")
     assert "minion_opts:" in out
 
 
-def test_every_stack_group_is_defined():
+def test_every_stack_group_is_defined() -> None:
     groups = _lab_groups()
     for stack in lab_stacks().values():
         for g in stack.groups:
             assert g in groups, f"{stack.name} references undefined group {g}"
 
 
-def test_every_stack_carries_the_mqweb_aes_passphrase_not_the_retired_admin_secret():
+def test_every_stack_carries_the_mqweb_aes_passphrase_not_the_retired_admin_secret() -> None:
     # #1500: every QM-bearing stack runs mqweb, whose registry is encoded with the AES key
     # made from this passphrase; the old plaintext admin password is retired everywhere.
     for name, stack in lab_stacks().items():
@@ -46,7 +46,7 @@ def test_every_stack_carries_the_mqweb_aes_passphrase_not_the_retired_admin_secr
         assert "mqweb_admin_password" not in stack.secrets, name
 
 
-def test_real_topology_renders_scrape_targets():
+def test_real_topology_renders_scrape_targets() -> None:
     import json
 
     from mqlab.scrape import lab_scrape_targets
@@ -57,7 +57,7 @@ def test_real_topology_renders_scrape_targets():
     assert all(e["targets"][0].endswith(":9100") for e in entries)
 
 
-def test_real_topology_renders_a_valid_dashboard():
+def test_real_topology_renders_a_valid_dashboard() -> None:
     import json
 
     from mqlab.dashboard import DASHBOARD_UID, lab_dashboard
@@ -69,7 +69,7 @@ def test_real_topology_renders_a_valid_dashboard():
     assert "VMs · RDQM · A" in row_titles and "VMs · RDQM · B" in row_titles
 
 
-def test_network_sections_cover_exactly_the_declared_networks():
+def test_network_sections_cover_exactly_the_declared_networks() -> None:
     from mqlab.dashboard import NET_SECTIONS
     from mqlab.netsel import lab_net_names
 
@@ -77,7 +77,7 @@ def test_network_sections_cover_exactly_the_declared_networks():
     assert curated == set(lab_net_names()), "NET_SECTIONS must match lab/networks/net-*.xml"
 
 
-def test_svc_sim_on_net_ext():
+def test_svc_sim_on_net_ext() -> None:
     """The SVC service VM joins net-ext so its QM can reach our partner VIP and be
     reached across the inter-business WAN (#147)."""
     import yaml
@@ -88,7 +88,7 @@ def test_svc_sim_on_net_ext():
     assert topo["nodes"]["svc-sim"]["nics"].get("net-ext") == "10.60.0.50"
 
 
-def test_rdqm_stack_composed():
+def test_rdqm_stack_composed() -> None:
     """The RDQM stack is full HADR; its QM wires to the SVC counterparty (#147, #216)."""
     s = lab_stacks()["rdqm-rhel"]
     assert s.mechanism == "rdqm"
@@ -101,18 +101,18 @@ def test_rdqm_stack_composed():
     assert "mqweb_aes_passphrase" in s.secrets
 
 
-def test_rdqm_rhel_declares_its_dr_groups():
+def test_rdqm_rhel_declares_its_dr_groups() -> None:
     # #188: the dr_groups marker names the DR (site-B) group `bootstrap --no-dr` skips.
     # Its presence is the signal that this stack supports HA-only bring-up.
     assert lab_stacks()["rdqm-rhel"].dr_groups == ["rdqm_b"]
 
 
-def test_rdqm_rhel_dr_hosts_are_site_b():
+def test_rdqm_rhel_dr_hosts_are_site_b() -> None:
     # #188: the dr_groups marker resolves to exactly the three site-B guests.
     assert stack_dr_hosts("rdqm-rhel") == ["rdqm-b1", "rdqm-b2", "rdqm-b3"]
 
 
-def test_rdqm_rhel_effective_members_drop_site_b_under_no_dr():
+def test_rdqm_rhel_effective_members_drop_site_b_under_no_dr() -> None:
     # #188: --no-dr brings up the site-A members only; a full bootstrap is unchanged.
     full = stack_members("rdqm-rhel")
     assert full is not None
@@ -123,7 +123,7 @@ def test_rdqm_rhel_effective_members_drop_site_b_under_no_dr():
     assert stack_members_effective("rdqm-rhel", no_dr=False) == full
 
 
-def test_logsearch_node_and_box_group_retired():
+def test_logsearch_node_and_box_group_retired() -> None:
     """The log-search tier was consolidated onto obs (#1179, epic .github#267): the
     `logsearch` node, the `logsearch_box` group, and the `logsearch-ubuntu2404` box are
     all gone from topology — those services now ride the obs node / obs_box group."""
@@ -141,7 +141,7 @@ def test_logsearch_node_and_box_group_retired():
     assert "logsearch ansible_host" not in inv
 
 
-def test_obs_absorbed_the_logsearch_tier():
+def test_obs_absorbed_the_logsearch_tier() -> None:
     """obs runs the whole observability platform now (metrics + logs), still mgmt-plane
     only. Sized at >= 8 vCPU (#1186): VAL #1177 proved the combined-figure 4 vCPU
     (spec §5.1's starting point) is CPU-starved during observe — Grafana's plugin
@@ -162,7 +162,7 @@ def test_obs_absorbed_the_logsearch_tier():
     assert set(obs["nics"]) == {"net-mgmt"}
 
 
-def test_dns_infra_nodes_present_and_attached():
+def test_dns_infra_nodes_present_and_attached() -> None:
     """The DNS infra nodes (#474): infra-client is authoritative-to-be for
     client.com and reaches our guests on the mgmt + both data planes; infra-svc
     is the mock service.com nameserver on the inter-business WAN. Both join the

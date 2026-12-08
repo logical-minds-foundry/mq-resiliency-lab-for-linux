@@ -51,7 +51,7 @@ def _scripts() -> list[Path]:
     return sorted(p for d in _SCRIPT_DIRS for p in d.rglob("*.sh"))
 
 
-def test_scan_covers_the_box_builders():
+def test_scan_covers_the_box_builders() -> None:
     names = {p.relative_to(_REPO).as_posix() for p in _scripts()}
     assert {
         "lab/boxes/build-fatbox.sh",
@@ -62,7 +62,7 @@ def test_scan_covers_the_box_builders():
 
 
 @pytest.mark.parametrize("script", _scripts(), ids=lambda p: p.relative_to(_REPO).as_posix())
-def test_no_pipe_into_an_early_exiting_reader(script: Path):
+def test_no_pipe_into_an_early_exiting_reader(script: Path) -> None:
     assert sigpipe_hazards(script.read_text()) == []
 
 
@@ -80,7 +80,7 @@ def test_no_pipe_into_an_early_exiting_reader(script: Path):
         "\"status $other | grep -q 'ROLE(Active)'\"",
     ],
 )
-def test_detects_each_hazard(line: str):
+def test_detects_each_hazard(line: str) -> None:
     assert sigpipe_hazards(line) == [(1, line.strip())]
 
 
@@ -99,5 +99,5 @@ def test_detects_each_hazard(line: str):
         'role="${worklist%%$\'\\n\'*}"; n="$#"',
     ],
 )
-def test_ignores_comments_and_safe_forms(line: str):
+def test_ignores_comments_and_safe_forms(line: str) -> None:
     assert sigpipe_hazards(line) == []

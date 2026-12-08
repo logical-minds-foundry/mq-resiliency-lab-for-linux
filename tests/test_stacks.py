@@ -6,6 +6,8 @@ so the tests run without a real lab checkout.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from mqlab.hostfacts import AARCH64, X86_64, HostFacts
@@ -19,6 +21,9 @@ from mqlab.stacks import (
     stack_members,
     stack_members_effective,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Host-facts fixtures for the arch-capability predicate (#847). Only `arch` is
 # load-bearing here; kvm/distro/vergil are irrelevant to the RHEL-on-aarch64 rule.
@@ -136,12 +141,12 @@ TOPO = (
 )
 
 
-def _seed(tmp_path):
+def _seed(tmp_path: Path) -> None:
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(TOPO)
 
 
-def test_three_canonical_stacks(monkeypatch, tmp_path):
+def test_three_canonical_stacks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stacks = lab_stacks()
@@ -154,7 +159,7 @@ def test_three_canonical_stacks(monkeypatch, tmp_path):
     assert "rdqm_a" in rr.groups and "rdqm_b" in rr.groups  # full HADR shape
 
 
-def test_stack_members_flattens_groups(monkeypatch, tmp_path):
+def test_stack_members_flattens_groups(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     members = stack_members("rdqm-rhel")
@@ -163,13 +168,15 @@ def test_stack_members_flattens_groups(monkeypatch, tmp_path):
     assert "rdqm-b1" in members  # site B in canonical shape
 
 
-def test_stack_members_unknown_returns_none(monkeypatch, tmp_path):
+def test_stack_members_unknown_returns_none(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     assert stack_members("no-such-stack") is None
 
 
-def test_stack_members_skips_unknown_group(monkeypatch, tmp_path):
+def test_stack_members_skips_unknown_group(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A group name in stacks: that is not in groups: is silently skipped (returns [])."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     # Topology with a stack that references a group not in groups: block.
@@ -197,7 +204,9 @@ def test_stack_members_skips_unknown_group(monkeypatch, tmp_path):
     assert members == ["h1"]
 
 
-def test_stack_members_dedupes_host_in_multiple_groups(monkeypatch, tmp_path):
+def test_stack_members_dedupes_host_in_multiple_groups(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A host appearing in more than one of a stack's groups is listed only once."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     topo = (
@@ -228,7 +237,9 @@ def test_stack_members_dedupes_host_in_multiple_groups(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # dr_groups marker + effective-member helpers (#188)
 # --------------------------------------------------------------------------- #
-def test_stack_dr_hosts_empty_when_stack_declares_no_dr_groups(monkeypatch, tmp_path):
+def test_stack_dr_hosts_empty_when_stack_declares_no_dr_groups(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The seeded stacks carry no dr_groups, so a stack that declares none has no DR
     hosts — the marker's absence is what makes `--no-dr` inapplicable (#188)."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -236,13 +247,17 @@ def test_stack_dr_hosts_empty_when_stack_declares_no_dr_groups(monkeypatch, tmp_
     assert stack_dr_hosts("rdqm-rhel") == []
 
 
-def test_stack_dr_hosts_unknown_stack_is_empty(monkeypatch, tmp_path):
+def test_stack_dr_hosts_unknown_stack_is_empty(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     assert stack_dr_hosts("no-such-stack") == []
 
 
-def test_stack_dr_hosts_flattens_and_dedupes(monkeypatch, tmp_path):
+def test_stack_dr_hosts_flattens_and_dedupes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """dr_groups flatten in declared order and a host in two DR groups lists once —
     the same pure-membership read as stack_members."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -278,19 +293,25 @@ def test_stack_dr_hosts_flattens_and_dedupes(monkeypatch, tmp_path):
     assert stack_members_effective("my-stack", no_dr=False) == ["a1", "b1", "b2"]
 
 
-def test_stack_members_effective_full_when_not_no_dr(monkeypatch, tmp_path):
+def test_stack_members_effective_full_when_not_no_dr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     assert stack_members_effective("rdqm-rhel", no_dr=False) == stack_members("rdqm-rhel")
 
 
-def test_stack_members_effective_unknown_stack_is_none(monkeypatch, tmp_path):
+def test_stack_members_effective_unknown_stack_is_none(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     assert stack_members_effective("no-such-stack", no_dr=True) is None
 
 
-def test_cluster_group_populated_for_real_stacks(monkeypatch, tmp_path):
+def test_cluster_group_populated_for_real_stacks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """cluster_group is set to the cluster node group."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
@@ -299,7 +320,7 @@ def test_cluster_group_populated_for_real_stacks(monkeypatch, tmp_path):
     assert stacks["nativeha-rhel-crr"].cluster_group == "nha_rhel_crr_a"
 
 
-def test_nativeha_ubuntu_is_reserved(monkeypatch, tmp_path):
+def test_nativeha_ubuntu_is_reserved(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """nativeha-ubuntu is reserved: groups=[], provision=None, cluster_group=None."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
@@ -311,7 +332,7 @@ def test_nativeha_ubuntu_is_reserved(monkeypatch, tmp_path):
     assert nhu.cluster_group is None
 
 
-def test_crr_stack_names(monkeypatch, tmp_path):
+def test_crr_stack_names(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The CRR Native HA stack is keyed nativeha-rhel-crr with short NHARC (#227 Task 2):
     the QM derives as NHARCAPP and the groups are the renamed nha_rhel_crr_a/b."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -323,7 +344,7 @@ def test_crr_stack_names(monkeypatch, tmp_path):
     assert stacks["nativeha-rhel-crr"].groups == ["nha_rhel_crr_a", "nha_rhel_crr_b"]
 
 
-def test_qm_names_derive_from_short(monkeypatch, tmp_path):
+def test_qm_names_derive_from_short(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Each stack's app QM derives from short (#351); the svc QM is the single shared
     SVCQM for every stack (#446)."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -339,7 +360,9 @@ def test_qm_names_derive_from_short(monkeypatch, tmp_path):
     assert stacks["nativeha-rhel-crr"].qm.req_queue == "NHARC.SVC.REQUEST"
 
 
-def test_dashboard_folder_derives_from_mechanism_and_os(monkeypatch, tmp_path):
+def test_dashboard_folder_derives_from_mechanism_and_os(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # Each stack folders under a "<Mechanism> (<OS>)" label derived from mechanism+os,
     # so a new stack needs no separate folder literal (#59).
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -350,7 +373,7 @@ def test_dashboard_folder_derives_from_mechanism_and_os(monkeypatch, tmp_path):
     assert stacks["nativeha-ubuntu"].dashboard_folder == "Native HA (Ubuntu)"
 
 
-def test_dashboard_folder_for_fails_loud_on_unlabelled_mechanism_or_os():
+def test_dashboard_folder_for_fails_loud_on_unlabelled_mechanism_or_os() -> None:
     # A mechanism or OS with no folder label is a loud error, never a silent mis-folder.
     with pytest.raises(ValueError, match="mechanism"):
         dashboard_folder_for("no-such-mechanism", "ubuntu")
@@ -362,7 +385,9 @@ def test_dashboard_folder_for_fails_loud_on_unlabelled_mechanism_or_os():
 # RHEL-stack host-arch capability (#847): the RHEL arms require an x86_64 host;
 # on aarch64 only the Ubuntu stacks run (no cross-arch emulation — #103 D11).
 # --------------------------------------------------------------------------- #
-def test_rhel_stack_on_aarch64_is_unsupported(monkeypatch, tmp_path):
+def test_rhel_stack_on_aarch64_is_unsupported(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stacks = lab_stacks()
@@ -374,7 +399,7 @@ def test_rhel_stack_on_aarch64_is_unsupported(monkeypatch, tmp_path):
         assert "x86_64" in reason and "aarch64" in reason
 
 
-def test_rhel_stack_on_x86_is_supported(monkeypatch, tmp_path):
+def test_rhel_stack_on_x86_is_supported(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stacks = lab_stacks()
@@ -382,7 +407,9 @@ def test_rhel_stack_on_x86_is_supported(monkeypatch, tmp_path):
     assert rhel_stack_unsupported_reason(stacks["nativeha-rhel-crr"], X86) is None
 
 
-def test_ubuntu_stack_is_supported_on_either_arch(monkeypatch, tmp_path):
+def test_ubuntu_stack_is_supported_on_either_arch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stacks = lab_stacks()

@@ -30,25 +30,25 @@ def _run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedP
     )
 
 
-def test_iso_is_required():
+def test_iso_is_required() -> None:
     result = _run()
     assert result.returncode == 2
     assert "--iso or --catalog is required" in result.stderr
 
 
-def test_iso_must_be_a_filename():
+def test_iso_must_be_a_filename() -> None:
     result = _run("--iso", "/abs/dvd.iso")
     assert result.returncode == 2
     assert "not a path" in result.stderr
 
 
-def test_unknown_arg_dies():
+def test_unknown_arg_dies() -> None:
     result = _run("--bogus")
     assert result.returncode == 2
     assert "unknown arg: --bogus" in result.stderr
 
 
-def test_missing_source_names_the_iso(tmp_path: Path):
+def test_missing_source_names_the_iso(tmp_path: Path) -> None:
     absent = tmp_path / "absent.iso"
     result = _run("--iso", "dvd-x.iso", env={"MQLAB_RHEL_ISO": str(absent)})
     assert result.returncode == 1
@@ -75,7 +75,7 @@ def _run_tree(
     return result, (log.read_text().splitlines() if log.exists() else [])
 
 
-def test_single_iso_stages_from_build_state(tmp_path: Path):
+def test_single_iso_stages_from_build_state(tmp_path: Path) -> None:
     root = make_tree(tmp_path)
     src = add_iso(root, "a-dvd.iso")
     result, log = _run_tree(tmp_path, root, "--iso", "a-dvd.iso")
@@ -85,7 +85,7 @@ def test_single_iso_stages_from_build_state(tmp_path: Path):
     assert dest == f"{POOL}/a-dvd.iso"
 
 
-def test_single_iso_honours_the_override(tmp_path: Path):
+def test_single_iso_honours_the_override(tmp_path: Path) -> None:
     root = make_tree(tmp_path)
     src = tmp_path / "downloaded.iso"
     src.write_bytes(b"x")
@@ -94,7 +94,7 @@ def test_single_iso_honours_the_override(tmp_path: Path):
     assert log == [f"{src} {POOL}/a-dvd.iso"]
 
 
-def test_repeated_iso_stages_each(tmp_path: Path):
+def test_repeated_iso_stages_each(tmp_path: Path) -> None:
     root = make_tree(tmp_path)
     add_iso(root, "a-dvd.iso")
     add_iso(root, "b-dvd.iso")
@@ -104,7 +104,7 @@ def test_repeated_iso_stages_each(tmp_path: Path):
     assert "staged all 2 RHEL DVD ISOs." in result.stdout
 
 
-def test_failures_are_aggregated_and_named(tmp_path: Path):
+def test_failures_are_aggregated_and_named(tmp_path: Path) -> None:
     # A missing source and a failing pool stage: the remaining ISO is still staged and
     # the run exits non-zero naming both failures.
     root = make_tree(tmp_path)
@@ -122,7 +122,7 @@ def test_failures_are_aggregated_and_named(tmp_path: Path):
     assert [line.split()[1] for line in log] == [f"{POOL}/bad-dvd.iso", f"{POOL}/good-dvd.iso"]
 
 
-def test_catalog_stages_every_rhel_dvd_in_the_committed_catalog(tmp_path: Path):
+def test_catalog_stages_every_rhel_dvd_in_the_committed_catalog(tmp_path: Path) -> None:
     root = make_tree(tmp_path)
     expected = catalog_isos()
     for iso in expected:
@@ -132,7 +132,7 @@ def test_catalog_stages_every_rhel_dvd_in_the_committed_catalog(tmp_path: Path):
     assert [line.split()[1] for line in log] == [f"{POOL}/{iso}" for iso in expected]
 
 
-def test_catalog_with_two_rhel_majors(tmp_path: Path):
+def test_catalog_with_two_rhel_majors(tmp_path: Path) -> None:
     root = make_tree(tmp_path, TWO_MAJORS)
     add_iso(root, "alpha-dvd.iso")
     add_iso(root, "beta-dvd.iso")
@@ -141,7 +141,7 @@ def test_catalog_with_two_rhel_majors(tmp_path: Path):
     assert [line.split()[1] for line in log] == [f"{POOL}/alpha-dvd.iso", f"{POOL}/beta-dvd.iso"]
 
 
-def test_unreadable_catalog_fails_loudly(tmp_path: Path):
+def test_unreadable_catalog_fails_loudly(tmp_path: Path) -> None:
     root = make_tree(tmp_path, "os:\n  ubuntu:\n    24: { base_box: x }\n")
     result, log = _run_tree(tmp_path, root, "--catalog")
     assert result.returncode == 1
@@ -160,7 +160,7 @@ def test_unreadable_catalog_fails_loudly(tmp_path: Path):
 )
 def test_override_is_refused_when_ambiguous(
     tmp_path: Path, var: str, args: tuple[str, ...], why: str
-):
+) -> None:
     root = make_tree(tmp_path)
     src = add_iso(root, "downloaded.iso")
     result, log = _run_tree(tmp_path, root, *args, env={var: str(src)})
@@ -170,20 +170,20 @@ def test_override_is_refused_when_ambiguous(
     assert log == []
 
 
-def test_catalog_and_iso_are_mutually_exclusive():
+def test_catalog_and_iso_are_mutually_exclusive() -> None:
     result = _run("--iso", "a.iso", "--catalog")
     assert result.returncode == 2
     assert "--catalog and --iso are mutually exclusive" in result.stderr
 
 
 @pytest.mark.parametrize("value", ["build/state/a.iso", "./a.iso"])
-def test_a_later_iso_value_must_be_a_filename(value: str):
+def test_a_later_iso_value_must_be_a_filename(value: str) -> None:
     result = _run("--iso", "a.iso", "--iso", value)
     assert result.returncode == 2
     assert f"not a path (got '{value}')" in result.stderr
 
 
-def test_iso_without_a_value_dies():
+def test_iso_without_a_value_dies() -> None:
     result = _run("--iso")
     assert result.returncode == 2
     assert "--iso needs a filename" in result.stderr
