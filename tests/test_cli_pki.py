@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    import pytest
+
+    from mqlab.runner import CommandRunner
 from rich.console import Console
 from typer.testing import CliRunner
 
@@ -49,7 +53,7 @@ class _NoPause:
         return None
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -58,13 +62,19 @@ def _deps(runner):
     )
 
 
-def _seed(monkeypatch, tmp_path, topo="nodes: {}\ngroups: {}\nstacks: {}\n"):
+def _seed(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    topo: str = "nodes: {}\ngroups: {}\nstacks: {}\n",
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(topo)
 
 
-def test_pki_ensure_runs_provider_playbook_locally(monkeypatch, tmp_path):
+def test_pki_ensure_runs_provider_playbook_locally(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -77,7 +87,9 @@ def test_pki_ensure_runs_provider_playbook_locally(monkeypatch, tmp_path):
     assert (tmp_path / "build" / "work" / "pki" / "entities.json").exists()
 
 
-def test_pki_issue_passes_pki_only_extra_var(monkeypatch, tmp_path):
+def test_pki_issue_passes_pki_only_extra_var(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -97,7 +109,9 @@ def test_pki_issue_passes_pki_only_extra_var(monkeypatch, tmp_path):
     assert (tmp_path / "build" / "work" / "pki" / "entities.json").exists()
 
 
-def test_pki_list_prints_entities_from_topology(monkeypatch, tmp_path):
+def test_pki_list_prints_entities_from_topology(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     result = CliRunner().invoke(cli.app, ["pki", "list"])
     assert result.exit_code == 0
@@ -108,7 +122,9 @@ def test_pki_list_prints_entities_from_topology(monkeypatch, tmp_path):
 # --- _render_pki_entities ---------------------------------------------------
 
 
-def test_render_pki_entities_includes_derived_qm_cns(monkeypatch, tmp_path):
+def test_render_pki_entities_includes_derived_qm_cns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     path = cli._render_pki_entities()
     data = json.loads(path.read_text())
@@ -117,7 +133,9 @@ def test_render_pki_entities_includes_derived_qm_cns(monkeypatch, tmp_path):
     assert cns["SVCQM"] == "svc-org"  # the single shared counterparty (#446)
 
 
-def test_render_pki_entities_includes_all_qm_cns(monkeypatch, tmp_path):
+def test_render_pki_entities_includes_all_qm_cns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Every provisioned stack's app-org and svc-org QM CN must appear."""
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     path = cli._render_pki_entities()
@@ -126,7 +144,9 @@ def test_render_pki_entities_includes_all_qm_cns(monkeypatch, tmp_path):
     assert (_APP_CNS | _SVC_CNS).issubset(cns)
 
 
-def test_render_pki_entities_preserves_fixed_non_qm_entities(monkeypatch, tmp_path):
+def test_render_pki_entities_preserves_fixed_non_qm_entities(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Fixed non-QM entity CNs must be present verbatim."""
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     data = json.loads(cli._render_pki_entities().read_text())
@@ -134,7 +154,9 @@ def test_render_pki_entities_preserves_fixed_non_qm_entities(monkeypatch, tmp_pa
     assert _FIXED_CNS.issubset(cns)
 
 
-def test_render_pki_entities_full_set_matches_static_list(monkeypatch, tmp_path):
+def test_render_pki_entities_full_set_matches_static_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The rendered CN set must equal the stack-derived entity set exactly."""
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     data = json.loads(cli._render_pki_entities().read_text())
@@ -142,7 +164,9 @@ def test_render_pki_entities_full_set_matches_static_list(monkeypatch, tmp_path)
     assert cns == _STATIC_CNS
 
 
-def test_render_pki_entities_correct_orgs_and_shape(monkeypatch, tmp_path):
+def test_render_pki_entities_correct_orgs_and_shape(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Each entity must carry the correct org, ou, kind, and trust fields."""
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     data = json.loads(cli._render_pki_entities().read_text())
@@ -165,7 +189,9 @@ def test_render_pki_entities_correct_orgs_and_shape(monkeypatch, tmp_path):
         assert e["trust"] == ["app-org"]
 
 
-def test_render_pki_entities_dedupes_repeated_svc_cn(monkeypatch, tmp_path):
+def test_render_pki_entities_dedupes_repeated_svc_cn(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The shared svc CN emits only one svc entity across stacks (dedupe) — and the
     app CN dedupes when two stacks share a short (#446)."""
     topo = (
@@ -181,7 +207,9 @@ def test_render_pki_entities_dedupes_repeated_svc_cn(monkeypatch, tmp_path):
     assert sum(1 for e in data if e["cn"] == "SVCQM") == 1
 
 
-def test_render_pki_entities_exactly_one_svc_org_cn_is_svcqm(monkeypatch, tmp_path):
+def test_render_pki_entities_exactly_one_svc_org_cn_is_svcqm(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The svc side collapses to a single shared SVCQM cert across all stacks (#446) —
     not one {short}SVC per stack. Locks the dedup the shared model relies on."""
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
@@ -191,14 +219,18 @@ def test_render_pki_entities_exactly_one_svc_org_cn_is_svcqm(monkeypatch, tmp_pa
     assert svc_qm_cns == ["SVCQM"]
 
 
-def test_render_pki_entities_writes_to_work_pki(monkeypatch, tmp_path):
+def test_render_pki_entities_writes_to_work_pki(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The rendered file must land at build/work/pki/entities.json."""
     _seed(monkeypatch, tmp_path, _PKI_TOPO)
     path = cli._render_pki_entities()
     assert path == tmp_path / "build" / "work" / "pki" / "entities.json"
 
 
-def test_render_pki_entities_no_stacks_yields_only_fixed(monkeypatch, tmp_path):
+def test_render_pki_entities_no_stacks_yields_only_fixed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When there are no stacks, only the fixed non-QM entities are emitted."""
     _seed(monkeypatch, tmp_path)  # empty topology — no stacks
     data = json.loads(cli._render_pki_entities().read_text())
@@ -206,7 +238,9 @@ def test_render_pki_entities_no_stacks_yields_only_fixed(monkeypatch, tmp_path):
     assert cns == _FIXED_CNS
 
 
-def test_render_pki_entities_stack_without_short_is_skipped(monkeypatch, tmp_path):
+def test_render_pki_entities_stack_without_short_is_skipped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A reserved stack with no short token contributes no QM entities."""
     topo = (
         "nodes: {}\ngroups: {}\n"
@@ -225,7 +259,9 @@ def test_render_pki_entities_stack_without_short_is_skipped(monkeypatch, tmp_pat
 # --- _pki_ensure_step prereqs path (#351) -----------------------------------
 
 
-def test_pki_ensure_step_renders_entities_before_playbook(monkeypatch, tmp_path):
+def test_pki_ensure_step_renders_entities_before_playbook(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """_pki_ensure_step() must call _render_pki_entities() so that entities.json
     exists before site-pki.yml runs (site-pki.yml loads it in a pre_tasks block).
     This covers the _ensure_prereqs path (provision / obs_up) which builds the step

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from typer.testing import CliRunner
@@ -11,13 +12,20 @@ from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from tests.fakes import RecordingRunner, ScriptedResult
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+    from mqlab.runner import CommandRunner
+
 
 class _NoPause:
     def wait(self) -> None:
         return None
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -26,7 +34,7 @@ def _deps(runner):
     )
 
 
-def _seed_monitoring(tmp_path):
+def _seed_monitoring(tmp_path: Path) -> None:
     # The surviving obs render commands (targets/dashboard/net-state/reach-peers)
     # read nodes:/groups: straight from topology — no setups:/stacks: needed. Every
     # group host also needs a node with a net-mgmt IP: render_inventory / lab_dashboard
@@ -55,7 +63,9 @@ def _seed_monitoring(tmp_path):
 # --- targets: renders the file_sd JSON under build/ from topology ---
 
 
-def test_obs_targets_writes_file_from_topology(monkeypatch, tmp_path):
+def test_obs_targets_writes_file_from_topology(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_monitoring(tmp_path)
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(RecordingRunner()))
@@ -68,7 +78,9 @@ def test_obs_targets_writes_file_from_topology(monkeypatch, tmp_path):
     assert {"obs", "mon-probe"} <= hosts
 
 
-def test_obs_targets_also_writes_mq_exporters_deployment_list(monkeypatch, tmp_path):
+def test_obs_targets_also_writes_mq_exporters_deployment_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # `obs targets` also renders the per-stack mq-exporter deployment list that
     # site-obs.yml loops over. The observe phase runs this render step, then passes
     # the file to site-obs.yml as `-e @<file>`; #423 wired that only into `obs up`,
@@ -97,7 +109,9 @@ def test_obs_targets_also_writes_mq_exporters_deployment_list(monkeypatch, tmp_p
     assert {i["port"] for i in instances} == {9159, 9158}
 
 
-def test_obs_targets_stack_scopes_only_the_exporter_deployment_list(monkeypatch, tmp_path):
+def test_obs_targets_stack_scopes_only_the_exporter_deployment_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # #503: --stack scopes the mq-exporter DEPLOYMENT list to that stack (+ the shared
     # svc), so observing one stack never deploys another stack's crash-looping exporter
     # unit — while the ibmmq SCRAPE targets stay full-topology (a down target is benign).
@@ -135,7 +149,9 @@ def test_obs_targets_stack_scopes_only_the_exporter_deployment_list(monkeypatch,
 # --- dashboard: renders the fleet board + the cluster cockpit boards from topology ---
 
 
-def test_obs_dashboard_writes_file_from_topology(monkeypatch, tmp_path):
+def test_obs_dashboard_writes_file_from_topology(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_monitoring(tmp_path)
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(RecordingRunner()))
@@ -147,7 +163,9 @@ def test_obs_dashboard_writes_file_from_topology(monkeypatch, tmp_path):
     assert json.loads(written.read_text())["uid"] == "lab-fleet-node"
 
 
-def test_obs_dashboard_also_renders_the_rdqm_board(monkeypatch, tmp_path):
+def test_obs_dashboard_also_renders_the_rdqm_board(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # Cockpits render one per provisioned stack (#59), each under its per-stack folder,
     # with uid == filename stem == lab-<stack>-cluster.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -172,7 +190,9 @@ def test_obs_dashboard_also_renders_the_rdqm_board(monkeypatch, tmp_path):
     assert json.loads(board.read_text())["uid"] == "lab-rdqm-rhel-cluster"
 
 
-def test_obs_dashboard_also_renders_the_per_qm_boards(monkeypatch, tmp_path):
+def test_obs_dashboard_also_renders_the_per_qm_boards(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # #489: one lab-qm-<short>.json per provisioned app QM, alongside the messaging boards.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_monitoring(tmp_path)
@@ -196,7 +216,9 @@ def test_obs_dashboard_also_renders_the_per_qm_boards(monkeypatch, tmp_path):
     assert json.loads(board.read_text())["uid"] == "lab-qm-nhau"
 
 
-def test_obs_dashboard_portable_renders_work_edition_boards(monkeypatch, tmp_path):
+def test_obs_dashboard_portable_renders_work_edition_boards(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # #963: `obs dashboard --portable` also renders the datasource-portable work-edition
     # boards under build/work/grafana/work-edition/. The rendered JSON must carry no
     # hardcoded datasource uid and no lab QM/queue/channel name (the portability contract).
@@ -218,7 +240,9 @@ def test_obs_dashboard_portable_renders_work_edition_boards(monkeypatch, tmp_pat
             assert leaked not in blob
 
 
-def test_obs_dashboard_without_portable_skips_work_edition(monkeypatch, tmp_path):
+def test_obs_dashboard_without_portable_skips_work_edition(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # the default render leaves the work-edition tree untouched (portable is opt-in).
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_monitoring(tmp_path)
@@ -230,7 +254,9 @@ def test_obs_dashboard_without_portable_skips_work_edition(monkeypatch, tmp_path
     assert not (tmp_path / "build" / "work" / "grafana" / "work-edition").exists()
 
 
-def test_obs_dashboard_also_renders_the_watcher_board(monkeypatch, tmp_path):
+def test_obs_dashboard_also_renders_the_watcher_board(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # The Watcher (#488) — the lab-state front-door board — renders alongside the
     # other cockpits when `obs dashboard` runs.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -247,7 +273,7 @@ def test_obs_dashboard_also_renders_the_watcher_board(monkeypatch, tmp_path):
 # --- open: prints the workstation URL and explains the automatic forward ---
 
 
-def test_obs_open_prints_workstation_url_and_automatic_forward():
+def test_obs_open_prints_workstation_url_and_automatic_forward() -> None:
     result = CliRunner().invoke(cli.app, ["obs", "open"])
     assert result.exit_code == 0
     # the workstation browses plain localhost:3000 (auto-forwarded), plus the
@@ -277,7 +303,7 @@ _ANONYMOUS_RELAY = (
 )
 
 
-def test_obs_open_follows_the_profiles_relay_port(monkeypatch):
+def test_obs_open_follows_the_profiles_relay_port(monkeypatch: pytest.MonkeyPatch) -> None:
     # [vm.anonymous] forwards 3001 -> obs Grafana: the workstation URL follows (#1450)
     monkeypatch.setattr(relay, "list_relay_units", lambda: _ANONYMOUS_RELAY)
     result = CliRunner().invoke(cli.app, ["obs", "open"])
@@ -287,7 +313,7 @@ def test_obs_open_follows_the_profiles_relay_port(monkeypatch):
     assert "localhost:3000" not in result.stdout
 
 
-def test_obs_open_without_a_grafana_relay_fails_loud(monkeypatch):
+def test_obs_open_without_a_grafana_relay_fails_loud(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(relay, "list_relay_units", lambda: "")
     result = CliRunner().invoke(cli.app, ["obs", "open"])
     assert result.exit_code == 1
@@ -298,7 +324,9 @@ def test_obs_open_without_a_grafana_relay_fails_loud(monkeypatch):
 # --- relay-heal: restart the DISCOVERED relay unit, then verify its forward (#1450) ---
 
 
-def test_obs_relay_heal_restarts_discovered_unit_and_verifies_its_port(monkeypatch):
+def test_obs_relay_heal_restarts_discovered_unit_and_verifies_its_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(relay, "list_relay_units", lambda: _ANONYMOUS_RELAY)
     runner = RecordingRunner(results=[ScriptedResult([]), ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -317,7 +345,7 @@ def test_obs_relay_heal_restarts_discovered_unit_and_verifies_its_port(monkeypat
     assert "--retry-connrefused" in verify
 
 
-def test_obs_relay_heal_verifies_every_grafana_relay(monkeypatch):
+def test_obs_relay_heal_verifies_every_grafana_relay(monkeypatch: pytest.MonkeyPatch) -> None:
     both = _ANONYMOUS_RELAY + _ANONYMOUS_RELAY.replace("3001", "3000", 2)
     monkeypatch.setattr(relay, "list_relay_units", lambda: both)
     runner = RecordingRunner(results=[ScriptedResult([]) for _ in range(3)])
@@ -334,7 +362,9 @@ def test_obs_relay_heal_verifies_every_grafana_relay(monkeypatch):
     ]
 
 
-def test_obs_relay_heal_without_a_grafana_relay_fails_loud_and_runs_nothing(monkeypatch):
+def test_obs_relay_heal_without_a_grafana_relay_fails_loud_and_runs_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(relay, "list_relay_units", lambda: "")
     runner = RecordingRunner()
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -346,7 +376,7 @@ def test_obs_relay_heal_without_a_grafana_relay_fails_loud_and_runs_nothing(monk
     assert runner.recorded == []
 
 
-def test_obs_relay_heal_propagates_a_failed_verify(monkeypatch):
+def test_obs_relay_heal_propagates_a_failed_verify(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = RecordingRunner(results=[ScriptedResult([]), ScriptedResult([], exit_code=7)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
 
@@ -361,7 +391,9 @@ def test_obs_relay_heal_propagates_a_failed_verify(monkeypatch):
 # --- net-state: emit lab_network_state textfile metrics from virsh net-list ---
 
 
-def test_obs_net_state_emits_textfile_metrics(monkeypatch, tmp_path):
+def test_obs_net_state_emits_textfile_metrics(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab" / "networks").mkdir(parents=True)
     (tmp_path / "lab" / "networks" / "net-hb-a.xml").write_text("<network/>")
@@ -386,7 +418,9 @@ def test_obs_net_state_emits_textfile_metrics(monkeypatch, tmp_path):
     assert not (tmp_path / "build").exists()  # build-free: no transcript under build/ (#1261)
 
 
-def test_obs_net_state_fails_loud_when_virsh_fails(monkeypatch, tmp_path):
+def test_obs_net_state_fails_loud_when_virsh_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # A failed virsh must not masquerade as every net absent (0) (#1261).
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     runner = RecordingRunner(
@@ -402,14 +436,14 @@ def test_obs_net_state_fails_loud_when_virsh_fails(monkeypatch, tmp_path):
     assert "lab_network_state" not in result.stdout
 
 
-def test_virsh_runner_seam_is_a_subprocess_runner():
+def test_virsh_runner_seam_is_a_subprocess_runner() -> None:
     assert isinstance(cli._virsh_runner(), cli.SubprocessRunner)
 
 
 # --- reach-peers: render the host -> net -> peers map under build/ from topology ---
 
 
-def test_obs_reach_peers_writes_build_json(monkeypatch, tmp_path):
+def test_obs_reach_peers_writes_build_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir()
     (tmp_path / "lab" / "topology.yaml").write_text(
