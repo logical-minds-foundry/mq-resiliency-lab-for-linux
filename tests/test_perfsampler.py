@@ -10,7 +10,6 @@ import json
 import sys
 import threading
 from dataclasses import astuple
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
