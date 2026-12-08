@@ -7,7 +7,7 @@ import datetime
 import re
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Never
 
 import pytest
 import yaml
@@ -102,18 +102,18 @@ def _with_ubuntu26(
 # --- OsRef ----------------------------------------------------------------------------
 
 
-def test_osref_parse_and_token():
+def test_osref_parse_and_token() -> None:
     ref = OsRef.parse("rhel:9")
     assert (ref.family, ref.major, ref.token, str(ref)) == ("rhel", 9, "rhel9", "rhel:9")
 
 
 @pytest.mark.parametrize("bad", ["rhel", "rhel:", "rhel:nine", "fedora:40", ":9", "rhel:9:1"])
-def test_osref_parse_rejects(bad):
+def test_osref_parse_rejects(bad: str) -> None:
     with pytest.raises(VersionError, match="expected <family>:<major>"):
         OsRef.parse(bad)
 
 
-def test_osref_orders_by_family_then_major():
+def test_osref_orders_by_family_then_major() -> None:
     assert sorted([OsRef("ubuntu", 26), OsRef("rhel", 10), OsRef("ubuntu", 24)]) == [
         OsRef("rhel", 10),
         OsRef("ubuntu", 24),
@@ -138,7 +138,7 @@ _WARNING_26 = (
 )
 
 
-def test_committed_catalog():
+def test_committed_catalog() -> None:
     cat = load_catalog()
     # Shared nodes split by whether they run MQ (#285); both on 26 now, infra_mq by the
     # recorded lab decision on os.ubuntu.26 (#1285).
@@ -201,7 +201,7 @@ def test_committed_catalog():
     )
 
 
-def test_committed_runtime_pin():
+def test_committed_runtime_pin() -> None:
     """The ONE guest runtime (epic .github#294 spec §5.2): the build T2 proved."""
     pin = load_catalog().runtime
     assert (pin.version, pin.pbs_release, pin.minor, pin.token) == (
@@ -223,13 +223,13 @@ def test_committed_runtime_pin():
     )
 
 
-def test_runtime_tarball_unknown_arch():
+def test_runtime_tarball_unknown_arch() -> None:
     pin = load_catalog().runtime
     with pytest.raises(VersionError, match=r"arch 's390x' \(pinned: aarch64, x86_64\)"):
         pin.tarball("s390x")
 
 
-def test_committed_roles_bake_their_components():
+def test_committed_roles_bake_their_components() -> None:
     """Collector hosts bake mq-resiliency-observability (T6); the mq-client box bakes
     mq-resiliency-clients (T8); the commons infra/obs boxes bake none (epic .github#294)."""
     cat = load_catalog()
@@ -244,14 +244,14 @@ def test_committed_roles_bake_their_components():
     assert cat.box("mq-nativeha", OsRef("ubuntu", 24)).components == obs
 
 
-def test_mq_client_bakes_the_clients_component():
+def test_mq_client_bakes_the_clients_component() -> None:
     """The app-client / svc-sim role bakes mq-resiliency-clients (epic .github#294 T8)."""
     cat = load_catalog()
     assert cat.roles["mq-client"]["components"] == ("mq-resiliency-clients",)
     assert cat.box("mq-client", OsRef("ubuntu", 24)).components == ("mq-resiliency-clients",)
 
 
-def test_role_components_flow_to_box_entry(tmp_path, monkeypatch):
+def test_role_components_flow_to_box_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_components(tmp_path, monkeypatch, "alpha", "beta")
     path = _write(tmp_path, _mutated(("roles", "mq-nativeha", "components"), ["alpha", "beta"]))
     cat = load_catalog(path)
@@ -259,7 +259,9 @@ def test_role_components_flow_to_box_entry(tmp_path, monkeypatch):
     assert cat.box("obs", OsRef("ubuntu", 24)).components == ()
 
 
-def test_role_components_refuses_a_dir_without_pyproject(tmp_path, monkeypatch):
+def test_role_components_refuses_a_dir_without_pyproject(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     comps = _fake_components(tmp_path, monkeypatch)
     (comps / "half").mkdir()  # a directory, but not a uv project
     path = _write(tmp_path, _mutated(("roles", "mq-nativeha", "components"), ["half"]))
@@ -267,7 +269,9 @@ def test_role_components_refuses_a_dir_without_pyproject(tmp_path, monkeypatch):
         load_catalog(path)
 
 
-def test_role_components_refuses_duplicates(tmp_path, monkeypatch):
+def test_role_components_refuses_duplicates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _fake_components(tmp_path, monkeypatch, "alpha")
     data = _mutated(("roles", "mq-nativeha", "components"), ["alpha", "alpha"])
     path = _write(tmp_path, data)
@@ -275,7 +279,7 @@ def test_role_components_refuses_duplicates(tmp_path, monkeypatch):
         load_catalog(path)
 
 
-def test_bake_stems_name_real_playbooks():
+def test_bake_stems_name_real_playbooks() -> None:
     cat = load_catalog()
     ansible = versions_catalog_path().parent.parent / "ansible"
     for spec in cat.roles.values():
@@ -286,7 +290,7 @@ def test_bake_stems_name_real_playbooks():
 # --- Catalog.box ----------------------------------------------------------------------
 
 
-def test_box_name_is_role_plus_token():
+def test_box_name_is_role_plus_token() -> None:
     cat = load_catalog()
     nha = cat.box("mq-nativeha", OsRef("ubuntu", 24))
     assert (nha.name, nha.role, nha.bake_stem, nha.mq_bearing) == (
@@ -299,7 +303,7 @@ def test_box_name_is_role_plus_token():
     assert cat.box("mq-rdqm", OsRef("rhel", 9)).bake_stem == "mq-rdqm"
 
 
-def test_obs_carries_no_mq_and_is_not_mq_bearing():
+def test_obs_carries_no_mq_and_is_not_mq_bearing() -> None:
     """obs runs no MQ (#1584): mq_prometheus runs only on mon-probe, which boots the
     mq-client box. Its bake reaches neither mq-install nor mq-exporter at any depth, so
     the catalog must not flag it MQ-bearing; an MQ pin bump leaves obs at REUSE."""
@@ -310,7 +314,7 @@ def test_obs_carries_no_mq_and_is_not_mq_bearing():
     assert cat.box("obs", cat.infra).mq_bearing is False
 
 
-def test_exporter_roles_are_the_roles_whose_bake_installs_mq_prometheus():
+def test_exporter_roles_are_the_roles_whose_bake_installs_mq_prometheus() -> None:
     """mqexporter.EXPORTER_ROLES (which boxes need the prebuilt binary staged) matches
     the bakes that actually reach the mq-exporter role, so dropping it from a bake (obs,
     #1584) cannot leave a stale binary prerequisite behind, or vice versa."""
@@ -413,7 +417,7 @@ def _bake_stems() -> list[tuple[str, str]]:
     return [(r, s) for r, spec in load_catalog().roles.items() for s in spec["bake"].values()]
 
 
-def test_every_role_whose_bake_reaches_mq_install_is_mq_bearing():
+def test_every_role_whose_bake_reaches_mq_install_is_mq_bearing() -> None:
     """A bake playbook that reaches mq-install at any depth bakes MQ, so its role must be
     MQ-bearing or an MQ pin bump silently REUSEs a box on the old MQ (#1087). A box
     once slipped through with a direct include (#1572), and obs used to bake MQ through
@@ -425,7 +429,7 @@ def test_every_role_whose_bake_reaches_mq_install_is_mq_bearing():
     assert sorted(r for r in bakes_mq if not cat.roles[r]["mq_bearing"]) == []
 
 
-def test_every_bake_that_reaches_mq_install_names_it_directly():
+def test_every_bake_that_reaches_mq_install_names_it_directly() -> None:
     """What a box carries is declared in its bake playbook (#1584): a bake that reaches
     mq-install through another role also includes it directly, so MQ is never baked as
     a hidden side effect of some other role's tasks."""
@@ -454,7 +458,7 @@ def test_every_bake_that_reaches_mq_install_names_it_directly():
         ("mq-install", False),
     ],
 )
-def test_reaches_role_direct(node, expected, tmp_path):
+def test_reaches_role_direct(node: object, expected: bool, tmp_path: Path) -> None:
     _role(tmp_path, "other", {"main.yml": "- debug: {}\n"})
     assert _reaches_role(node, "mq-install", tmp_path, tmp_path, set()) is expected
 
@@ -524,7 +528,9 @@ _NOOP = "- debug: {}\n"
         ),
     ],
 )
-def test_reaches_role_follows_indirect_includes(tmp_path, playbook, roles, expected):
+def test_reaches_role_follows_indirect_includes(
+    tmp_path: Path, playbook: str, roles: dict[str, dict[str, str]], expected: bool
+) -> None:
     for name, files in roles.items():
         _role(tmp_path, name, files)
     (tmp_path / "tasks").mkdir()
@@ -545,7 +551,9 @@ def test_reaches_role_follows_indirect_includes(tmp_path, playbook, roles, expec
         ("- include_role: {name: withmeta}\n", "has meta/main.yml"),
     ],
 )
-def test_reaches_role_fails_loud_on_an_unfollowable_edge(tmp_path, playbook, error):
+def test_reaches_role_fails_loud_on_an_unfollowable_edge(
+    tmp_path: Path, playbook: str, error: str
+) -> None:
     _role(tmp_path, "withmeta", {"main.yml": _NOOP})
     (tmp_path / "roles" / "withmeta" / "meta").mkdir()
     (tmp_path / "roles" / "withmeta" / "meta" / "main.yml").write_text("dependencies: []\n")
@@ -554,17 +562,17 @@ def test_reaches_role_fails_loud_on_an_unfollowable_edge(tmp_path, playbook, err
         _bake_reaches(tmp_path, "x", "mq-install")
 
 
-def test_box_unknown_family_for_role():
+def test_box_unknown_family_for_role() -> None:
     with pytest.raises(VersionError, match="role 'mq-rdqm' has no bake for ubuntu"):
         load_catalog().box("mq-rdqm", OsRef("ubuntu", 24))
 
 
-def test_box_unknown_role():
+def test_box_unknown_role() -> None:
     with pytest.raises(VersionError, match="unknown box role 'nope'.*add it under roles:"):
         load_catalog().box("nope", OsRef("ubuntu", 24))
 
 
-def test_box_unknown_os():
+def test_box_unknown_os() -> None:
     with pytest.raises(
         VersionError, match=r"OS rhel:11 is not in the catalog \(known: rhel:9, rhel:10"
     ):
@@ -574,23 +582,23 @@ def test_box_unknown_os():
 # --- Catalog.stack_os -----------------------------------------------------------------
 
 
-def test_stack_default_when_no_build_file():
+def test_stack_default_when_no_build_file() -> None:
     assert load_catalog().stack_os("rdqm-rhel", None, X86) == OsRef("rhel", 10)
 
 
-def test_stack_default_when_build_file_omits_os():
+def test_stack_default_when_build_file_omits_os() -> None:
     cat = load_catalog()
     assert cat.stack_os("nativeha-ubuntu", BuildFile(os=None), ARM) == OsRef("ubuntu", 26)
 
 
-def test_stack_takes_build_file_os(tmp_path):
+def test_stack_takes_build_file_os(tmp_path: Path) -> None:
     cat = load_catalog(_write(tmp_path, _with_ubuntu26(unsupported=False)))
     build = BuildFile(os=OsRef("ubuntu", 26))
     assert cat.stack_os("nativeha-ubuntu", build, X86) == OsRef("ubuntu", 26)
 
 
 @pytest.mark.parametrize("facts", [X86, ARM])
-def test_ubuntu26_selectable_on_the_ubuntu_stack(facts):
+def test_ubuntu26_selectable_on_the_ubuntu_stack(facts: HostFacts) -> None:
     """The committed catalog offers ubuntu:26 to the Ubuntu stack, on either host arch,
     as IBM-unsupported: it resolves, and it carries the IBM-unsupported warning (#1282)."""
     cat = load_catalog()
@@ -599,7 +607,7 @@ def test_ubuntu26_selectable_on_the_ubuntu_stack(facts):
     assert cat.support_warning(ref) == _WARNING_26
 
 
-def test_ubuntu_stack_default_is_26_and_still_warns():
+def test_ubuntu_stack_default_is_26_and_still_warns() -> None:
     """The Ubuntu default is on 26 ahead of IBM's SPCR by a recorded lab decision
     (#1285); IBM still does not list 26.04, so the default still warns."""
     cat = load_catalog()
@@ -608,7 +616,7 @@ def test_ubuntu_stack_default_is_26_and_still_warns():
 
 
 @pytest.mark.parametrize("facts", [X86, ARM])
-def test_ubuntu24_stays_selectable(facts):
+def test_ubuntu24_stays_selectable(facts: HostFacts) -> None:
     """24 stays selectable on the Ubuntu stack after the flip, with no warning (#1285)."""
     cat = load_catalog()
     ref = cat.stack_os("nativeha-ubuntu", BuildFile(os=OsRef("ubuntu", 24)), facts)
@@ -616,7 +624,7 @@ def test_ubuntu24_stays_selectable(facts):
     assert cat.support_warning(ref) is None
 
 
-def test_stack_rejects_unsupported_version(tmp_path):
+def test_stack_rejects_unsupported_version(tmp_path: Path) -> None:
     # Every committed stack offers every catalog major of its family (#1440), so narrow
     # one in a copy to exercise the known-but-unsupported refusal.
     data = copy.deepcopy(_committed())
@@ -626,7 +634,7 @@ def test_stack_rejects_unsupported_version(tmp_path):
         cat.stack_os("rdqm-rhel", BuildFile(os=OsRef("rhel", 10)), X86)
 
 
-def test_stack_rejects_family_mismatch():
+def test_stack_rejects_family_mismatch() -> None:
     # A cross-family refusal names the supported versions too, not just the family (#1391).
     with pytest.raises(
         VersionError,
@@ -638,7 +646,7 @@ def test_stack_rejects_family_mismatch():
         load_catalog().stack_os("nativeha-ubuntu", BuildFile(os=OsRef("rhel", 9)), X86)
 
 
-def test_stack_rejects_family_mismatch_rhel_article():
+def test_stack_rejects_family_mismatch_rhel_article() -> None:
     with pytest.raises(
         VersionError,
         match=r"rdqm-rhel is a rhel stack and supports \[rhel:9, rhel:10\]; got ubuntu:26",
@@ -646,12 +654,12 @@ def test_stack_rejects_family_mismatch_rhel_article():
         load_catalog().stack_os("rdqm-rhel", BuildFile(os=OsRef("ubuntu", 26)), X86)
 
 
-def test_rhel_refused_on_aarch64():
+def test_rhel_refused_on_aarch64() -> None:
     with pytest.raises(VersionError, match="RHEL needs an x86_64 host; this host is aarch64"):
         load_catalog().stack_os("rdqm-rhel", None, ARM)
 
 
-def test_stack_unknown():
+def test_stack_unknown() -> None:
     with pytest.raises(VersionError, match="unknown stack 'nope'"):
         load_catalog().stack_os("nope", None, X86)
 
@@ -664,11 +672,11 @@ X86_V2 = replace(X86, x86_64_v3=False, x86_64_v3_missing=("avx2", "bmi1", "bmi2"
 X86_TCG = replace(X86, kvm=False, x86_64_v3=False)
 
 
-def test_rhel10_accepted_on_a_v3_host():
+def test_rhel10_accepted_on_a_v3_host() -> None:
     assert load_catalog().stack_os("nativeha-rhel-crr", RHEL10, X86) == OsRef("rhel", 10)
 
 
-def test_rhel10_refused_without_v3_names_missing_flags_and_rhel9():
+def test_rhel10_refused_without_v3_names_missing_flags_and_rhel9() -> None:
     with pytest.raises(VersionError) as exc:
         load_catalog().stack_os("nativeha-rhel-crr", RHEL10, X86_V2)
     assert str(exc.value) == (
@@ -678,12 +686,12 @@ def test_rhel10_refused_without_v3_names_missing_flags_and_rhel9():
     )
 
 
-def test_rhel10_refused_under_tcg_says_not_measured():
+def test_rhel10_refused_under_tcg_says_not_measured() -> None:
     with pytest.raises(VersionError, match="not measured under TCG emulation"):
         load_catalog().stack_os("nativeha-rhel-crr", RHEL10, X86_TCG)
 
 
-def test_nativeha_rhel_crr_defaults_to_rhel10():
+def test_nativeha_rhel_crr_defaults_to_rhel10() -> None:
     """T11: the default is RHEL 10 on an x86-64-v3 host, and it carries no
     IBM-unsupported warning (the support gate: MQ 10.0 SPCR lists RHEL 10)."""
     cat = load_catalog()
@@ -691,7 +699,7 @@ def test_nativeha_rhel_crr_defaults_to_rhel10():
     assert cat.support_warning(cat.default_os("nativeha-rhel-crr")) is None
 
 
-def test_default_refused_without_v3_points_to_rhel9():
+def test_default_refused_without_v3_points_to_rhel9() -> None:
     """T11 / spec §4.3: a DEFAULT bring-up on a non-v3 host fails loudly and names
     os: rhel:9 via a build file — never a silent fallback to RHEL 9."""
     with pytest.raises(VersionError) as exc:
@@ -703,12 +711,12 @@ def test_default_refused_without_v3_points_to_rhel9():
     )
 
 
-def test_default_refused_under_tcg_points_to_rhel9():
+def test_default_refused_under_tcg_points_to_rhel9() -> None:
     with pytest.raises(VersionError, match=r"not measured under TCG.*use os: rhel:9"):
         load_catalog().stack_os("nativeha-rhel-crr", None, X86_TCG)
 
 
-def test_rhel9_still_selectable_on_a_non_v3_host():
+def test_rhel9_still_selectable_on_a_non_v3_host() -> None:
     """The escape hatch the refusal names actually works."""
     cat = load_catalog()
     assert cat.stack_os("nativeha-rhel-crr", BuildFile(os=OsRef("rhel", 9)), X86_V2) == (
@@ -716,17 +724,17 @@ def test_rhel9_still_selectable_on_a_non_v3_host():
     )
 
 
-def test_default_refused_on_aarch64_by_the_arch_gate():
+def test_default_refused_on_aarch64_by_the_arch_gate() -> None:
     with pytest.raises(VersionError, match="RHEL needs an x86_64 host; this host is aarch64"):
         load_catalog().stack_os("nativeha-rhel-crr", None, ARM)
 
 
-def test_rdqm_offers_rhel10_on_a_v3_host():
+def test_rdqm_offers_rhel10_on_a_v3_host() -> None:
     """MQ 10.0.1 ships RHEL 10 DRBD kmods (#1440): rdqm-rhel accepts os: rhel:10."""
     assert load_catalog().stack_os("rdqm-rhel", RHEL10, X86) == OsRef("rhel", 10)
 
 
-def test_rdqm_defaults_to_rhel10():
+def test_rdqm_defaults_to_rhel10() -> None:
     """#1473: the default flipped to RHEL 10 once its cold-rebuild row passed (#1475), and
     it carries no IBM-unsupported warning."""
     cat = load_catalog()
@@ -734,7 +742,7 @@ def test_rdqm_defaults_to_rhel10():
     assert cat.support_warning(cat.default_os("rdqm-rhel")) is None
 
 
-def test_rdqm_default_refused_without_v3_points_to_rhel9():
+def test_rdqm_default_refused_without_v3_points_to_rhel9() -> None:
     """A DEFAULT rdqm-rhel bring-up on a non-v3 x86 host fails loudly and names os: rhel:9
     via a build file — never a silent fallback to RHEL 9 (#1473)."""
     with pytest.raises(VersionError) as exc:
@@ -745,23 +753,23 @@ def test_rdqm_default_refused_without_v3_points_to_rhel9():
     )
 
 
-def test_rdqm_default_refused_under_tcg_points_to_rhel9():
+def test_rdqm_default_refused_under_tcg_points_to_rhel9() -> None:
     with pytest.raises(VersionError, match=r"not measured under TCG.*use os: rhel:9"):
         load_catalog().stack_os("rdqm-rhel", None, X86_TCG)
 
 
-def test_rdqm_rhel9_still_selectable_on_a_non_v3_host():
+def test_rdqm_rhel9_still_selectable_on_a_non_v3_host() -> None:
     """The escape hatch the rdqm-rhel refusal names actually works."""
     cat = load_catalog()
     assert cat.stack_os("rdqm-rhel", BuildFile(os=OsRef("rhel", 9)), X86_V2) == OsRef("rhel", 9)
 
 
-def test_rdqm_default_refused_on_aarch64_by_the_arch_gate():
+def test_rdqm_default_refused_on_aarch64_by_the_arch_gate() -> None:
     with pytest.raises(VersionError, match="RHEL needs an x86_64 host; this host is aarch64"):
         load_catalog().stack_os("rdqm-rhel", None, ARM)
 
 
-def test_rdqm_rhel10_refused_without_v3_names_rhel9():
+def test_rdqm_rhel10_refused_without_v3_names_rhel9() -> None:
     with pytest.raises(
         VersionError,
         match=r"rhel:10 needs an x86-64-v3 CPU; .* use os: rhel:9 in your --config file "
@@ -770,7 +778,7 @@ def test_rdqm_rhel10_refused_without_v3_names_rhel9():
         load_catalog().stack_os("rdqm-rhel", RHEL10, X86_V2)
 
 
-def test_v3_refusal_without_a_runnable_alternative(tmp_path):
+def test_v3_refusal_without_a_runnable_alternative(tmp_path: Path) -> None:
     """A stack whose only version needs v3 cannot suggest another os: — name the host fix."""
     data = copy.deepcopy(_committed())
     data["stacks"]["nativeha-rhel-crr"] = {"supported": ["rhel:10"], "default": "rhel:10"}
@@ -781,7 +789,7 @@ def test_v3_refusal_without_a_runnable_alternative(tmp_path):
         cat.stack_os("nativeha-rhel-crr", None, X86_V2)
 
 
-def test_all_boxes_without_facts_is_every_host():
+def test_all_boxes_without_facts_is_every_host() -> None:
     """facts=None drops the host filter: every box any host could resolve (#1399)."""
     cat = load_catalog()
     names = {b.name for b in cat.all_boxes(None, _STACK_ROLES)}
@@ -790,7 +798,7 @@ def test_all_boxes_without_facts_is_every_host():
     assert names > {b.name for b in cat.all_boxes(ARM, _STACK_ROLES)}
 
 
-def test_all_boxes_skips_v3_os_on_a_non_v3_host():
+def test_all_boxes_skips_v3_os_on_a_non_v3_host() -> None:
     names = [b.name for b in load_catalog().all_boxes(X86_V2, _STACK_ROLES)]
     assert "mq-nativeha-rhel10" not in names
     assert "mq-rdqm-rhel10" not in names
@@ -800,7 +808,7 @@ def test_all_boxes_skips_v3_os_on_a_non_v3_host():
 # --- Support gate ---------------------------------------------------------------------
 
 
-def test_default_must_not_be_ibm_unsupported(tmp_path):
+def test_default_must_not_be_ibm_unsupported(tmp_path: Path) -> None:
     data = copy.deepcopy(_committed())
     data["os"]["ubuntu"][24]["ibm_support"] = {
         "status": "unsupported",
@@ -819,7 +827,7 @@ def test_default_must_not_be_ibm_unsupported(tmp_path):
     )
 
 
-def test_unsupported_default_via_new_entry_refused(tmp_path):
+def test_unsupported_default_via_new_entry_refused(tmp_path: Path) -> None:
     """An accidental unsupported default (no recorded decision) is still refused (#1285)."""
     with pytest.raises(
         VersionError, match="stacks.nativeha-ubuntu.default ubuntu:26 is IBM-unsupported"
@@ -827,7 +835,7 @@ def test_unsupported_default_via_new_entry_refused(tmp_path):
         load_catalog(_write(tmp_path, _with_ubuntu26(unsupported=True, default="ubuntu:26")))
 
 
-def test_unsupported_default_accepted_with_a_recorded_decision(tmp_path):
+def test_unsupported_default_accepted_with_a_recorded_decision(tmp_path: Path) -> None:
     """A recorded lab decision lets a stack default point at an IBM-unsupported entry,
     without touching IBM's status: the default still warns, naming the decision (#1285)."""
     data = _with_ubuntu26(unsupported=True, default="ubuntu:26", decided=True)
@@ -842,7 +850,7 @@ def test_unsupported_default_accepted_with_a_recorded_decision(tmp_path):
     )
 
 
-def test_infra_mq_accepted_with_a_recorded_decision(tmp_path):
+def test_infra_mq_accepted_with_a_recorded_decision(tmp_path: Path) -> None:
     """infra_mq is gated like a stack default, so the same decision lifts it (#1285)."""
     data = _with_ubuntu26(unsupported=True, decided=True)
     data["infra_mq"] = "ubuntu:26"
@@ -851,7 +859,7 @@ def test_infra_mq_accepted_with_a_recorded_decision(tmp_path):
     assert cat.support_warning(cat.infra_mq) is not None
 
 
-def test_decision_on_a_supported_entry_is_refused(tmp_path):
+def test_decision_on_a_supported_entry_is_refused(tmp_path: Path) -> None:
     """Once IBM lists the OS the decision is stale and must go with the status flip."""
     data = copy.deepcopy(_committed())
     del data["os"]["ubuntu"][26]["ibm_support"]
@@ -864,7 +872,7 @@ def test_decision_on_a_supported_entry_is_refused(tmp_path):
     )
 
 
-def test_unsupported_entry_is_selectable_with_warning(tmp_path):
+def test_unsupported_entry_is_selectable_with_warning(tmp_path: Path) -> None:
     cat = load_catalog(_write(tmp_path, _with_ubuntu26(unsupported=True)))
     ref = cat.stack_os("nativeha-ubuntu", BuildFile(os=OsRef("ubuntu", 26)), X86)
     # Exact match (not a URL substring check, which CodeQL flags as
@@ -876,7 +884,7 @@ def test_unsupported_entry_is_selectable_with_warning(tmp_path):
     assert cat.support_warning(OsRef("ubuntu", 24)) is None
 
 
-def test_infra_mq_refuses_ibm_unsupported(tmp_path):
+def test_infra_mq_refuses_ibm_unsupported(tmp_path: Path) -> None:
     """The shared nodes that run MQ are gated like a stack default (#285): without a
     recorded lab decision, an IBM-unsupported infra_mq is refused (#1285)."""
     data = _with_ubuntu26(unsupported=True)
@@ -909,7 +917,7 @@ _INFRA_MQ_WARNING_26 = (
         ("rdqm-rhel", OsRef("rhel", 9)),
     ],
 )
-def test_infra_mq_warns_for_a_supported_os_stack(stack, os_ref):
+def test_infra_mq_warns_for_a_supported_os_stack(stack: str, os_ref: OsRef) -> None:
     """A stack on an IBM-supported OS prints no stack warning, but the committed
     infra_mq (ubuntu:26 by #1285's decision) still warns: the shared MQ nodes run MQ on
     an IBM-unsupported OS under every stack (#1508)."""
@@ -919,14 +927,14 @@ def test_infra_mq_warns_for_a_supported_os_stack(stack, os_ref):
     assert cat.infra_mq_warning() == _INFRA_MQ_WARNING_26
 
 
-def test_infra_mq_and_stack_both_warn_when_both_unsupported():
+def test_infra_mq_and_stack_both_warn_when_both_unsupported() -> None:
     """An Ubuntu stack on its 26 default and infra_mq on 26: both warnings (#1508)."""
     cat = load_catalog()
     assert cat.support_warning(cat.stack_os("nativeha-ubuntu", None, X86)) == _WARNING_26
     assert cat.infra_mq_warning() == _INFRA_MQ_WARNING_26
 
 
-def test_infra_mq_on_a_supported_os_does_not_warn(tmp_path):
+def test_infra_mq_on_a_supported_os_does_not_warn(tmp_path: Path) -> None:
     """infra_mq on ubuntu:24 (supported) prints no infra_mq warning, even when a stack
     may still pick the unsupported 26 (which keeps its own warning)."""
     cat = load_catalog(_write(tmp_path, _with_ubuntu26(unsupported=True)))
@@ -935,7 +943,7 @@ def test_infra_mq_on_a_supported_os_does_not_warn(tmp_path):
     assert cat.support_warning(OsRef("ubuntu", 26)) is not None
 
 
-def test_infra_mq_warning_retires_once_ibm_lists_the_os(tmp_path):
+def test_infra_mq_warning_retires_once_ibm_lists_the_os(tmp_path: Path) -> None:
     """No separate revert (#1508): when IBM lists 26.04, os.ubuntu.26.ibm_support goes
     supported, the stale-decision check forces lab_default_decision out, and the
     warning disappears by itself with infra_mq still on 26."""
@@ -950,7 +958,7 @@ def test_infra_mq_warning_retires_once_ibm_lists_the_os(tmp_path):
     assert cat.infra_mq_warning() is None
 
 
-def test_infra_mq_warning_without_a_recorded_decision():
+def test_infra_mq_warning_without_a_recorded_decision() -> None:
     """The loader never yields an unsupported infra_mq without a decision (the gate
     refuses it), but the warning itself does not invent one: no decision, no suffix."""
     cat = load_catalog()
@@ -962,7 +970,7 @@ def test_infra_mq_warning_without_a_recorded_decision():
     )
 
 
-def test_infra_not_gated():
+def test_infra_not_gated() -> None:
     """`infra` runs no MQ, so an IBM-unsupported infra OS loads (the committed catalog
     puts infra on the unsupported 26), with no warning path involved (#285)."""
     cat = load_catalog()
@@ -970,7 +978,7 @@ def test_infra_not_gated():
     assert cat.box("obs", cat.infra).name == "obs-ubuntu26"
 
 
-def test_infra_mq_may_flip_once_supported(tmp_path):
+def test_infra_mq_may_flip_once_supported(tmp_path: Path) -> None:
     """Once 26 is IBM-supported, infra_mq may point at it with no decision recorded."""
     data = _with_ubuntu26(unsupported=False)
     data["infra_mq"] = "ubuntu:26"
@@ -978,7 +986,7 @@ def test_infra_mq_may_flip_once_supported(tmp_path):
     assert cat.box("mq-client", cat.shared_os("mq-client")).name == "mq-client-ubuntu26"
 
 
-def test_supported_status_with_source_is_accepted(tmp_path):
+def test_supported_status_with_source_is_accepted(tmp_path: Path) -> None:
     data = copy.deepcopy(_committed())
     data["os"]["rhel"][9]["ibm_support"] = {"status": "supported", "source": "https://x"}
     cat = load_catalog(_write(tmp_path, data))
@@ -995,7 +1003,7 @@ _STACK_ROLES = {
 }
 
 
-def test_all_boxes_on_x86():
+def test_all_boxes_on_x86() -> None:
     """Shared boxes first (non-MQ on infra, mq-client on infra_mq; both 26, #1285), then
     every supported major of every stack."""
     names = [b.name for b in load_catalog().all_boxes(X86, _STACK_ROLES)]
@@ -1012,7 +1020,7 @@ def test_all_boxes_on_x86():
     ]
 
 
-def test_all_boxes_skips_rhel_on_aarch64():
+def test_all_boxes_skips_rhel_on_aarch64() -> None:
     names = {b.name for b in load_catalog().all_boxes(ARM, _STACK_ROLES)}
     assert names == {
         "infra-ubuntu26",
@@ -1023,7 +1031,7 @@ def test_all_boxes_skips_rhel_on_aarch64():
     }
 
 
-def test_mq_client_resolves_from_infra_mq(tmp_path):
+def test_mq_client_resolves_from_infra_mq(tmp_path: Path) -> None:
     """The MQ-bearing shared role follows infra_mq, the rest follow infra (#285): moving
     infra alone never moves mq-client."""
     cat = load_catalog()
@@ -1040,18 +1048,18 @@ def test_mq_client_resolves_from_infra_mq(tmp_path):
     )
 
 
-def test_shared_os_refuses_a_stack_role():
+def test_shared_os_refuses_a_stack_role() -> None:
     with pytest.raises(VersionError, match="role 'mq-rdqm' is not a shared role .* stack's OS"):
         load_catalog().shared_os("mq-rdqm")
 
 
-def test_all_boxes_covers_every_supported_version(tmp_path):
+def test_all_boxes_covers_every_supported_version(tmp_path: Path) -> None:
     cat = load_catalog(_write(tmp_path, _with_ubuntu26(unsupported=False)))
     names = {b.name for b in cat.all_boxes(X86, {"nativeha-ubuntu": {"mq-nativeha"}})}
     assert {"mq-nativeha-ubuntu24", "mq-nativeha-ubuntu26"} <= names
 
 
-def test_all_boxes_unknown_stack():
+def test_all_boxes_unknown_stack() -> None:
     with pytest.raises(VersionError, match="unknown stack 'nope'"):
         load_catalog().all_boxes(X86, {"nope": {"infra"}})
 
@@ -1059,23 +1067,23 @@ def test_all_boxes_unknown_stack():
 # --- load_catalog: eager validation ---------------------------------------------------
 
 
-def test_catalog_defaults_to_committed_path():
+def test_catalog_defaults_to_committed_path() -> None:
     assert load_catalog() == load_catalog(versions_catalog_path())
 
 
-def test_catalog_missing_file(tmp_path):
+def test_catalog_missing_file(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match="OS version catalog .* not found — fix lab/versions"):
         load_catalog(tmp_path / "absent.yaml")
 
 
-def test_catalog_invalid_yaml(tmp_path):
+def test_catalog_invalid_yaml(tmp_path: Path) -> None:
     path = tmp_path / "versions.yaml"
     path.write_text("os: [unclosed\n")
     with pytest.raises(VersionError, match="is not valid YAML"):
         load_catalog(path)
 
 
-def test_catalog_not_a_mapping(tmp_path):
+def test_catalog_not_a_mapping(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match="the catalog must be a mapping"):
         load_catalog(_write(tmp_path, ["os"]))
 
@@ -1208,7 +1216,9 @@ def test_catalog_not_a_mapping(tmp_path):
         ),
     ],
 )
-def test_catalog_validation(tmp_path, keys, value, match):
+def test_catalog_validation(
+    tmp_path: Path, keys: tuple[str, ...], value: object, match: str | None
+) -> None:
     path = _write(tmp_path, _mutated(keys, value))
     if match is None:
         load_catalog(path)  # control row: a valid mutation loads
@@ -1218,7 +1228,7 @@ def test_catalog_validation(tmp_path, keys, value, match):
     assert "lab/versions.yaml" in str(exc.value)  # every catalog error names the fix
 
 
-def test_default_not_in_supported(tmp_path):
+def test_default_not_in_supported(tmp_path: Path) -> None:
     data = _with_ubuntu26(unsupported=False)
     data["stacks"]["nativeha-ubuntu"] = {"supported": ["ubuntu:24"], "default": "ubuntu:26"}
     with pytest.raises(VersionError, match="default ubuntu:26 is not in its supported list"):
@@ -1234,41 +1244,41 @@ def _build(tmp_path: Path, text: str) -> Path:
     return path
 
 
-def test_build_file_os(tmp_path):
+def test_build_file_os(tmp_path: Path) -> None:
     assert load_build_file(_build(tmp_path, "os: rhel:9\n")) == BuildFile(os=OsRef("rhel", 9))
 
 
-def test_build_file_empty_means_defaults(tmp_path):
+def test_build_file_empty_means_defaults(tmp_path: Path) -> None:
     assert load_build_file(_build(tmp_path, "")) == BuildFile(os=None)
     assert load_build_file(_build(tmp_path, "{}\n")) == BuildFile(os=None)
 
 
-def test_build_file_unknown_key(tmp_path):
+def test_build_file_unknown_key(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match=r"unknown key 'mq' \(allowed: os\) — edit your"):
         load_build_file(_build(tmp_path, "os: rhel:9\nmq: 9\n"))
 
 
-def test_build_file_not_a_mapping(tmp_path):
+def test_build_file_not_a_mapping(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match="must be a mapping"):
         load_build_file(_build(tmp_path, "- os\n"))
 
 
-def test_build_file_os_not_a_string(tmp_path):
+def test_build_file_os_not_a_string(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match="os must be <family>:<major>.*got 9"):
         load_build_file(_build(tmp_path, "os: 9\n"))
 
 
-def test_build_file_bad_os(tmp_path):
+def test_build_file_bad_os(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match="bad OS reference 'fedora:40'.*--config"):
         load_build_file(_build(tmp_path, "os: fedora:40\n"))
 
 
-def test_build_file_missing(tmp_path):
+def test_build_file_missing(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match="build file .* not found — pass an existing file"):
         load_build_file(tmp_path / "absent.yaml")
 
 
-def test_build_file_invalid_yaml(tmp_path):
+def test_build_file_invalid_yaml(tmp_path: Path) -> None:
     with pytest.raises(VersionError, match="build file .* is not valid YAML"):
         load_build_file(_build(tmp_path, "os: [unclosed\n"))
 
@@ -1279,16 +1289,16 @@ _SHARED = ("obs", "svc-sim", "app-client", "mon-probe", "infra-client", "infra-s
 
 
 @pytest.fixture
-def no_records(monkeypatch):
+def no_records(monkeypatch: pytest.MonkeyPatch) -> None:
     """No stack has an instance record: every stack resolves to its catalog default."""
     monkeypatch.setattr(instances, "read_record", lambda stack: None)
 
 
-def test_osref_label():
+def test_osref_label() -> None:
     assert (OsRef("ubuntu", 24).label, OsRef("rhel", 9).label) == ("Ubuntu 24", "RHEL 9")
 
 
-def test_node_boxes_defaults(no_records):
+def test_node_boxes_defaults(no_records: None) -> None:
     nb = node_boxes(topology.load(), load_catalog())
     assert nb["nha-ubuntu-a1"].name == "mq-nativeha-ubuntu26"
     assert nb["nha-rhel-crr-a1"].name == "mq-nativeha-rhel10"  # default flipped (T11)
@@ -1297,12 +1307,12 @@ def test_node_boxes_defaults(no_records):
     assert nb["svc-sim"].name == "mq-client-ubuntu26"
 
 
-def test_node_boxes_covers_every_topology_node(no_records):
+def test_node_boxes_covers_every_topology_node(no_records: None) -> None:
     topo = topology.load()
     assert set(node_boxes(topo, load_catalog())) == set(topo["nodes"])
 
 
-def test_commons_render_uses_infra_without_records(no_records):  # Review Focus 5
+def test_commons_render_uses_infra_without_records(no_records: None) -> None:  # Review Focus 5
     """Non-MQ shared nodes get infra, MQ-bearing ones (mq-client) get infra_mq (#285)."""
     cat = load_catalog()
     nb = node_boxes(topology.load(), cat)
@@ -1312,10 +1322,12 @@ def test_commons_render_uses_infra_without_records(no_records):  # Review Focus 
     assert {nb[n].os.ref for n in set(_SHARED) - mq} == {cat.infra}
 
 
-def test_shared_nodes_resolve_without_any_record_lookup(monkeypatch):  # Review Focus 5
+def test_shared_nodes_resolve_without_any_record_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # Review Focus 5
     """`commons up` with no stack: a commons-only topology never consults a record."""
 
-    def refuse(stack):
+    def refuse(stack: str) -> Never:
         raise AssertionError(f"record lookup for {stack}")
 
     monkeypatch.setattr(instances, "read_record", refuse)
@@ -1325,7 +1337,9 @@ def test_shared_nodes_resolve_without_any_record_lookup(monkeypatch):  # Review 
     assert {e.role for e in nb.values()} <= set(SHARED_ROLES)
 
 
-def test_node_boxes_reads_each_stack_record(monkeypatch, tmp_path):
+def test_node_boxes_reads_each_stack_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A stack's nodes follow its instance record, not the default; records of different
     stacks combine in one render (two stacks at different majors)."""
     cat = load_catalog(_write(tmp_path, _with_ubuntu26(unsupported=False)))
@@ -1339,7 +1353,7 @@ def test_node_boxes_reads_each_stack_record(monkeypatch, tmp_path):
     assert nb["obs"].os.ref == cat.infra  # shared nodes stay on the infra OS
 
 
-def test_node_boxes_renders_rhel_nodes_on_any_host(no_records):
+def test_node_boxes_renders_rhel_nodes_on_any_host(no_records: None) -> None:
     """No host gate in the render: every node is described on every host (a RHEL node on
     an aarch64 host renders under TCG); the host gate is Catalog.stack_os at bring-up."""
     nb = node_boxes(topology.load(), load_catalog())
@@ -1359,22 +1373,22 @@ def _topo(nodes: dict[str, Any], stacks: dict[str, Any] | None = None) -> dict[s
 
 
 @pytest.mark.parametrize("spec", [None, {}, {"box": ""}, {"box": 7}, "mq-rdqm"])
-def test_node_without_a_box_role_fails_loud(no_records, spec):
+def test_node_without_a_box_role_fails_loud(no_records: None, spec: object) -> None:
     with pytest.raises(VersionError, match=r"node n1: declares no box role — give it `box: "):
         node_boxes({"nodes": {"n1": spec}}, load_catalog())
 
 
-def test_node_with_an_unknown_role_fails_loud(no_records):
+def test_node_with_an_unknown_role_fails_loud(no_records: None) -> None:
     with pytest.raises(VersionError, match=r"node n1: box role 'mystery' is not in "):
         node_boxes({"nodes": {"n1": {"box": "mystery"}}}, load_catalog())
 
 
-def test_stack_role_node_outside_every_stack_fails_loud(no_records):
+def test_stack_role_node_outside_every_stack_fails_loud(no_records: None) -> None:
     with pytest.raises(VersionError, match=r"node n1: box role 'mq-rdqm' .* \(it is in: none\)"):
         node_boxes({"nodes": {"n1": {"box": "mq-rdqm"}}}, load_catalog())
 
 
-def test_stack_role_node_in_two_stacks_fails_loud(no_records):
+def test_stack_role_node_in_two_stacks_fails_loud(no_records: None) -> None:
     topo = _topo(
         {"n1": {"box": "mq-nativeha"}},
         {"nativeha-ubuntu": ("ubuntu", ["n1"]), "nativeha-rhel-crr": ("rhel", ["n1"])},
@@ -1383,13 +1397,13 @@ def test_stack_role_node_in_two_stacks_fails_loud(no_records):
         node_boxes(topo, load_catalog())
 
 
-def test_node_listed_twice_in_one_stack_is_owned_once(no_records):
+def test_node_listed_twice_in_one_stack_is_owned_once(no_records: None) -> None:
     topo = _topo({"n1": {"box": "mq-nativeha"}}, {"nativeha-ubuntu": ("ubuntu", ["n1", "n1"])})
     topo["stacks"]["nativeha-ubuntu"]["groups"].append("g_nativeha-ubuntu")
     assert node_boxes(topo, load_catalog())["n1"].name == "mq-nativeha-ubuntu26"
 
 
-def test_stack_os_family_must_match_the_catalog(no_records):
+def test_stack_os_family_must_match_the_catalog(no_records: None) -> None:
     topo = _topo({"n1": {"box": "mq-rdqm"}}, {"rdqm-rhel": ("ubuntu", ["n1"])})
     with pytest.raises(
         VersionError, match=r"stack rdqm-rhel: os_family 'ubuntu' disagrees with lab/versions"
@@ -1397,13 +1411,13 @@ def test_stack_os_family_must_match_the_catalog(no_records):
         node_boxes(topo, load_catalog())
 
 
-def test_topology_stack_missing_from_the_catalog_fails_loud(no_records):
+def test_topology_stack_missing_from_the_catalog_fails_loud(no_records: None) -> None:
     topo = _topo({"n1": {"box": "mq-nativeha"}}, {"ghost": ("ubuntu", ["n1"])})
     with pytest.raises(VersionError, match="unknown stack 'ghost'"):
         node_boxes(topo, load_catalog())
 
 
-def test_stack_roles_from_node_box_roles():
+def test_stack_roles_from_node_box_roles() -> None:
     roles = stack_roles(topology.load(), load_catalog())
     assert roles == {
         "rdqm-rhel": {"mq-rdqm"},
@@ -1412,12 +1426,12 @@ def test_stack_roles_from_node_box_roles():
     }
 
 
-def test_catalog_without_an_infra_role_fails_loud(tmp_path):
+def test_catalog_without_an_infra_role_fails_loud(tmp_path: Path) -> None:
     """obs is an infra role, so a catalog that drops it cannot bake the obs node."""
     data = _mutated(("roles", "obs"), _DELETE)
     with pytest.raises(VersionError, match=r"unknown box role 'obs'"):
         load_catalog(_write(tmp_path, data))
 
 
-def test_stack_ref_is_the_default_without_a_record(no_records):
+def test_stack_ref_is_the_default_without_a_record(no_records: None) -> None:
     assert versions.stack_ref("rdqm-rhel", load_catalog()) == OsRef("rhel", 10)

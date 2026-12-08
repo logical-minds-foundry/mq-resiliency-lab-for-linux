@@ -110,7 +110,7 @@ def scan(repo: Path) -> list[str]:
     return hits
 
 
-def test_no_os_version_tokens_outside_the_catalog():
+def test_no_os_version_tokens_outside_the_catalog() -> None:
     hits = scan(repo_root())
     assert hits == [], (
         "OS version tokens outside lab/versions.yaml (epic .github#280) — fix each at its "
@@ -118,7 +118,7 @@ def test_no_os_version_tokens_outside_the_catalog():
     )
 
 
-def test_scan_reads_the_repo_and_skips_compiled_artifacts():
+def test_scan_reads_the_repo_and_skips_compiled_artifacts() -> None:
     scanned = _scanned_files(repo_root())
     assert scanned, "version-token scan returned no files — scanned roots mis-resolved?"
     assert all(
@@ -126,7 +126,7 @@ def test_scan_reads_the_repo_and_skips_compiled_artifacts():
     ), "the scan must exclude compiled Python artifacts (#1184)"
 
 
-def test_token_matcher_catches_os_tokens_only():
+def test_token_matcher_catches_os_tokens_only() -> None:
     for token in (
         "infra-ubuntu24",
         "ubuntu-24.04",
@@ -163,7 +163,7 @@ def _write(repo: Path, rel: str, text: str) -> None:
     path.write_text(text)
 
 
-def test_scan_catches_a_token_and_honours_the_scope(tmp_path):
+def test_scan_catches_a_token_and_honours_the_scope(tmp_path: Path) -> None:
     # Negative control: a planted token in a tracked file under a scanned root is caught;
     # the same token in an exempt file, an out-of-scope root, or a compiled artifact is not.
     _git(tmp_path, "init", "-q")
@@ -185,7 +185,7 @@ def test_scan_catches_a_token_and_honours_the_scope(tmp_path):
     assert hits == ["ansible/roles/demo/tasks/main.yml:2: # boots the mq-rdqm-rhel9 box"]
 
 
-def test_scan_ignores_untracked_runtime_state(tmp_path):
+def test_scan_ignores_untracked_runtime_state(tmp_path: Path) -> None:
     # #1329: Vagrant's gitignored lab/.vagrant/.../box_meta names the booted boxes; an
     # untracked file under a scanned root is runtime state, not code, and is never a hit.
     _git(tmp_path, "init", "-q")
@@ -199,12 +199,12 @@ def test_scan_ignores_untracked_runtime_state(tmp_path):
     assert scan(tmp_path) == ["lab/tracked.sh:1: # boots mq-rdqm-rhel9"]
 
 
-def test_scan_fails_loudly_outside_a_git_repo(tmp_path):
+def test_scan_fails_loudly_outside_a_git_repo(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="git ls-files failed"):
         scan(tmp_path)
 
 
-def test_vars_exemption_is_per_version_files_only():
+def test_vars_exemption_is_per_version_files_only() -> None:
     assert _is_exempt(Path("ansible/roles/cloud-init-trim/vars/Ubuntu-24.yml"))
     assert not _is_exempt(Path("ansible/vars/pki-entities.yml"))  # not <Distro>-<major>
     assert not _is_exempt(Path("ansible/roles/x/defaults/RedHat-9.yml"))  # not vars/
