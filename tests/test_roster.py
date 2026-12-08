@@ -18,7 +18,9 @@ TOPO = {
 }
 
 
-def test_render_emits_targets_grains_in_first_appearance_order(monkeypatch):
+def test_render_emits_targets_grains_in_first_appearance_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("HOME", "/home/tester")  # pin expanduser for a deterministic priv
     out = render_roster(TOPO)
     assert out == (
@@ -50,19 +52,19 @@ def test_render_emits_targets_grains_in_first_appearance_order(monkeypatch):
     )
 
 
-def test_missing_mgmt_ip_raises():
+def test_missing_mgmt_ip_raises() -> None:
     topo = {"nodes": {"rdqm-a1": {"nics": {}}}, "groups": {"rdqm_a": ["rdqm-a1"]}, "stacks": {}}
     with pytest.raises(RosterError, match="no net-mgmt IP: rdqm-a1"):
         render_roster(topo)
 
 
-def test_group_referencing_undefined_host_raises():
+def test_group_referencing_undefined_host_raises() -> None:
     topo = {"nodes": {}, "groups": {"rdqm_a": ["rdqm-a1"]}, "stacks": {}}
     with pytest.raises(RosterError, match="undefined host: rdqm-a1"):
         render_roster(topo)
 
 
-def test_stack_referencing_undefined_group_raises():
+def test_stack_referencing_undefined_group_raises() -> None:
     topo = {
         "nodes": {"rdqm-a1": {"nics": {"net-mgmt": "10.50.0.31"}}},
         "groups": {"rdqm_a": ["rdqm-a1"]},
@@ -72,7 +74,9 @@ def test_stack_referencing_undefined_group_raises():
         render_roster(topo)
 
 
-def test_ungrouped_node_is_absent_and_uncovered_host_has_empty_stacks(monkeypatch):
+def test_ungrouped_node_is_absent_and_uncovered_host_has_empty_stacks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("HOME", "/home/tester")
     topo = {
         "nodes": {

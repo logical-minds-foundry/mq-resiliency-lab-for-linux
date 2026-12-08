@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -39,7 +40,7 @@ def _catalog(tmp_path: Path, text: str) -> str:
     return str(path)
 
 
-def test_committed_catalog_matches_mqlab_versions():
+def test_committed_catalog_matches_mqlab_versions() -> None:
     # The default catalog is lab/versions.yaml, read relative to the script.
     result = _run()
     assert result.returncode == 0, result.stderr
@@ -48,19 +49,19 @@ def test_committed_catalog_matches_mqlab_versions():
     assert result.stdout.splitlines() == expected
 
 
-def test_two_majors_in_catalog_order(tmp_path: Path):
+def test_two_majors_in_catalog_order(tmp_path: Path) -> None:
     result = _run(_catalog(tmp_path, TWO_MAJORS))
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ["alpha-dvd.iso", "beta-dvd.iso"]
 
 
-def test_too_many_args_is_usage_error():
+def test_too_many_args_is_usage_error() -> None:
     result = _run("a.yaml", "b.yaml")
     assert result.returncode == 2
     assert "usage: rhel-catalog-isos.sh" in result.stderr
 
 
-def test_missing_catalog_fails_loudly(tmp_path: Path):
+def test_missing_catalog_fails_loudly(tmp_path: Path) -> None:
     absent = tmp_path / "absent.yaml"
     result = _run(str(absent))
     assert result.returncode == 1
@@ -90,7 +91,7 @@ _BAD = {
 
 
 @pytest.mark.parametrize("case", sorted(_BAD))
-def test_unexpected_shapes_fail_loudly(tmp_path: Path, case: str):
+def test_unexpected_shapes_fail_loudly(tmp_path: Path, case: str) -> None:
     text, message = _BAD[case]
     result = _run(_catalog(tmp_path, text))
     assert result.returncode == 1, result.stdout
@@ -99,7 +100,7 @@ def test_unexpected_shapes_fail_loudly(tmp_path: Path, case: str):
     assert result.stdout == ""  # never a partial list on failure
 
 
-def test_single_quoted_iso_is_unquoted(tmp_path: Path):
+def test_single_quoted_iso_is_unquoted(tmp_path: Path) -> None:
     result = _run(_catalog(tmp_path, "os:\n  rhel:\n    9: { iso: 'q-dvd.iso' }\n"))
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ["q-dvd.iso"]

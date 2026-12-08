@@ -15,6 +15,7 @@ filesystem bits.
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from mqlab.paths import repo_root
@@ -52,7 +53,7 @@ def _git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)  # noqa: S603, S607
 
 
-def test_every_shebang_script_is_tracked_executable():
+def test_every_shebang_script_is_tracked_executable() -> None:
     bad = non_executable_scripts(repo_root())
     assert bad == [], (
         "shebang scripts tracked without the exec bit (#1333). Fix with "
@@ -61,7 +62,7 @@ def test_every_shebang_script_is_tracked_executable():
     )
 
 
-def test_guard_flags_shebang_scripts_only(tmp_path: Path):
+def test_guard_flags_shebang_scripts_only(tmp_path: Path) -> None:
     _git(tmp_path, "init", "-q")
     (tmp_path / "run.sh").write_text("#!/usr/bin/env bash\necho hi\n")
     (tmp_path / "ok.sh").write_text("#!/usr/bin/env bash\necho ok\n")

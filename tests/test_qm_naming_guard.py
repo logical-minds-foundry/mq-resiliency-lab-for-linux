@@ -44,12 +44,12 @@ def _retired_literals() -> list[str]:
     return offenders
 
 
-def test_no_retired_qm_name_literals_in_production_code():
+def test_no_retired_qm_name_literals_in_production_code() -> None:
     offenders = _retired_literals()
     assert not offenders, "retired QM-name literals remain (#351 Phase 2):\n" + "\n".join(offenders)
 
 
-def test_guard_catches_lowercase_resource_forms():
+def test_guard_catches_lowercase_resource_forms() -> None:
     # the #1472 regression: RDQM resource names are the QM lowercased, inside `_`-joined ids
     for hidden in ("qmrdqm", "p_drbd_qmrdqm", "qmrdqm.dr", "QMRDQM"):
         assert RETIRED.search(hidden), hidden
