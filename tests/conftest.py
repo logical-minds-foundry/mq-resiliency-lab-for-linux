@@ -13,7 +13,7 @@ _X86_FLEET = x86_fleet()
 
 
 @pytest.fixture(autouse=True)
-def prepare_lab_calls(monkeypatch):
+def prepare_lab_calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Neutralise cli._prepare_lab in every test.
 
     _prepare_lab does real host I/O (probe) and enforces the native-KVM requirement
@@ -27,7 +27,7 @@ def prepare_lab_calls(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _clear_mqlab_env(monkeypatch):
+def _clear_mqlab_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the suite hermetic against the developer's shell: an exported MQLAB_ENV
     (#1202) would apply a per-environment profile to every topology load. Tests that
     exercise a profile set it explicitly."""
@@ -35,7 +35,9 @@ def _clear_mqlab_env(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _unknown_platform(monkeypatch, tmp_path_factory):
+def _unknown_platform(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
     """Make platform auto-detection (#1245) deterministically INCONCLUSIVE in every
     test, so the suite never picks up the host's real platform (the macOS dev VM would
     otherwise detect `macos` and apply its profile to every topology load). DMI points
@@ -52,7 +54,7 @@ def _unknown_platform(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
-def _neutralize_stack_host_arch_gate(monkeypatch):
+def _neutralize_stack_host_arch_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise cli._gate_stack_host_arch in every test — it calls probe() (real
     host I/O) to abort a RHEL stack on aarch64 before any box bake (#847). Unit
     tests must not read the live host; the gate is tested directly via the import
@@ -61,7 +63,7 @@ def _neutralize_stack_host_arch_gate(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _neutralize_ensure_local_boxes(monkeypatch):
+def _neutralize_ensure_local_boxes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise cli._ensure_local_boxes in every test — it reads the rendered
     resolved topology and shells `vagrant box list` / build-box.sh, which must not
     run in unit tests (#276). The real function is tested directly via the import
@@ -70,7 +72,7 @@ def _neutralize_ensure_local_boxes(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _neutralize_reconcile_box_meta(monkeypatch):
+def _neutralize_reconcile_box_meta(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise cli._reconcile_box_meta in every test — it reads the rendered
     resolved topology (via _resolved_nodes) to detect a box repoint before the vms
     phase's `vagrant up` (#858), which unit tests do not render. The real function
@@ -80,7 +82,11 @@ def _neutralize_reconcile_box_meta(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _isolated_build_root(request, monkeypatch, tmp_path_factory):
+def _isolated_build_root(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
     """Point mqlab.paths.build_root at a throwaway dir in every test (#1569).
 
     Tests build real Transcripts (transcript_path -> build/state/runs/), and the suite
@@ -107,7 +113,7 @@ def _isolated_build_root(request, monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
-def _clear_bucket_env(monkeypatch):
+def _clear_bucket_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the suite hermetic against the bucket env (#1569): an mqlab verb exports
     MQLAB_<BUCKET>_DIR, so a developer shell (or a test that runs the real
     cli._build_ensure) must not leak those into other tests. setenv-then-delenv
@@ -121,7 +127,7 @@ def _clear_bucket_env(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _neutralize_build_ensure(monkeypatch):
+def _neutralize_build_ensure(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise cli._build_ensure in every test — it shells git + makes symlinks
     (#286), which must not run in unit tests. The build commands test it via their own
     seams; _prepare_lab's call is covered with this stub in place."""
@@ -129,7 +135,7 @@ def _neutralize_build_ensure(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _neutralize_venv_sync(monkeypatch):
+def _neutralize_venv_sync(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise venvsync.ensure_venv_current in every test — the lab-lifecycle
     verbs (bootstrap/teardown/box build) call it up front and it shells `uv sync`
     (#776), which must not run in unit tests. Patching the module attribute covers
@@ -139,7 +145,7 @@ def _neutralize_venv_sync(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _host_independent_fleet(monkeypatch):
+def _host_independent_fleet(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pin box.FLEET to the x86_64 fleet in every test. The live FLEET is derived from
     the catalog for the host running the suite, and Catalog.all_boxes skips RHEL on an
     aarch64 host (epic .github#280), so without this the fleet would differ between the
@@ -149,7 +155,7 @@ def _host_independent_fleet(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _neutralize_box_gc(monkeypatch):
+def _neutralize_box_gc(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise the box base-image GC hook in every test — after a bake or a
     teardown it shells `virsh vol-list`/`vol-delete` against the libvirt pool (#759),
     which must not run in unit tests. Dedicated tests override this stub to cover the
@@ -158,7 +164,9 @@ def _neutralize_box_gc(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _empty_vagrant_home(monkeypatch, tmp_path_factory):
+def _empty_vagrant_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
     """Point VAGRANT_HOME at an empty dir in every test, so the box GC's "which base
     volume is current" read (#1248, box._current_box_volumes) never sees the developer's
     real registered boxes. Tests that need registered boxes populate their own dir."""
@@ -166,7 +174,7 @@ def _empty_vagrant_home(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
-def fake_perf_source(monkeypatch):
+def fake_perf_source(monkeypatch: pytest.MonkeyPatch) -> FakeSampleSource:
     """Replace the bootstrap perf sampler's lab source (#1205) in every test — the real
     one shells `virsh` + ssh into guests, which must not run in unit tests. Returns the
     fake so a test can assert which guests were probed."""
@@ -176,7 +184,7 @@ def fake_perf_source(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def tmp_state(monkeypatch, tmp_path_factory):
+def tmp_state(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Point the per-stack instance records (epic .github#280) at an empty per-test dir,
     so no test reads or writes the developer's real build/state/instances. Returns the
     dir. paths.instances_dir itself is tested directly in tests/test_paths.py."""
@@ -186,7 +194,7 @@ def tmp_state(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
-def _stack_not_live(monkeypatch):
+def _stack_not_live(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise cli._stack_live in every test — it shells `virsh list --all` to decide
     whether a stack has live domains (the instance-record gate, epic .github#280). Every
     stack reads as not live, so the record gate passes; tests of the gate override this,
@@ -203,7 +211,7 @@ VERGIL_USER_RELAY_LISTING = (
 
 
 @pytest.fixture(autouse=True)
-def _vergil_user_relay_units(monkeypatch):
+def _vergil_user_relay_units(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise relay.list_relay_units in every test — it shells `systemctl` to
     discover the installed port-forward relays (#1450). Tests see the vergil-user
     profile's single :3000 Grafana relay; the real function is tested directly via the
@@ -212,7 +220,7 @@ def _vergil_user_relay_units(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _x86_host_facts(monkeypatch):
+def _x86_host_facts(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralise cli._host_facts in every test — it probes the live host (arch, KVM,
     os-release). The version resolver at bootstrap sees an x86_64 host, so RHEL stacks
     resolve the same on the arm64 dev VM and x86 CI; aarch64 tests override this."""
@@ -220,7 +228,7 @@ def _x86_host_facts(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _committed_versions_catalog(monkeypatch):
+def _committed_versions_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
     """Resolve the version layer against the COMMITTED lab/versions.yaml in every test
     (epic .github#280), even when a test re-roots the repo (MQLAB_REPO_ROOT) to seed its
     own topology: a seeded topology fakes the lab shape, never the OS catalog. A test

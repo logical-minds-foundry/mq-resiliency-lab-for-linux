@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import io
+from typing import TYPE_CHECKING
 
 import pytest
 import typer
@@ -24,6 +25,9 @@ from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from tests.boxfleet import x86_fleet
 from tests.fakes import RecordingRunner
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _FACTS = HostFacts(arch=X86_64, kvm=True, distro_family="dnf", in_vergil=True, x86_64_v3=True)
 _BASE_BOX = "rhel/9-x86_64"
@@ -50,21 +54,23 @@ def _fake_deps() -> cli.Deps:
 # --------------------------------------------------------------------------- #
 # _rhel_dvd_path — env overrides then the state/ default                       #
 # --------------------------------------------------------------------------- #
-def test_rhel_dvd_path_defaults_to_state(monkeypatch):
+def test_rhel_dvd_path_defaults_to_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("MQLAB_RHEL_ISO", raising=False)
     monkeypatch.delenv("RHEL_ISO", raising=False)
     assert box._rhel_dvd_path(_ISO).name == _ISO
     assert box._rhel_dvd_path(_ISO).parent.name == "state"
 
 
-def test_rhel_dvd_path_honors_mqlab_env(monkeypatch, tmp_path):
+def test_rhel_dvd_path_honors_mqlab_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     iso = tmp_path / "custom.iso"
     monkeypatch.setenv("MQLAB_RHEL_ISO", str(iso))
     monkeypatch.delenv("RHEL_ISO", raising=False)
     assert box._rhel_dvd_path(_ISO) == iso
 
 
-def test_rhel_dvd_path_honors_rhel_env_fallback(monkeypatch, tmp_path):
+def test_rhel_dvd_path_honors_rhel_env_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     iso = tmp_path / "fallback.iso"
     monkeypatch.delenv("MQLAB_RHEL_ISO", raising=False)
     monkeypatch.setenv("RHEL_ISO", str(iso))
@@ -74,14 +80,16 @@ def test_rhel_dvd_path_honors_rhel_env_fallback(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # verify_rhel_dvd — missing / mismatch / unpinned / pass                        #
 # --------------------------------------------------------------------------- #
-def test_verify_dvd_missing_raises(monkeypatch, tmp_path):
+def test_verify_dvd_missing_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(box, "_rhel_dvd_path", lambda name: tmp_path / "absent.iso")
     with pytest.raises(typer.Exit) as excinfo:
         box.verify_rhel_dvd(_ENTRY)
     assert excinfo.value.exit_code == 2
 
 
-def test_verify_dvd_checksum_mismatch_raises(monkeypatch, tmp_path):
+def test_verify_dvd_checksum_mismatch_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     iso = tmp_path / "dvd.iso"
     iso.write_bytes(b"wrong")
     monkeypatch.setattr(box, "_rhel_dvd_path", lambda name: iso)
@@ -91,7 +99,9 @@ def test_verify_dvd_checksum_mismatch_raises(monkeypatch, tmp_path):
     assert excinfo.value.exit_code == 2
 
 
-def test_verify_dvd_unpinned_notices_and_proceeds(monkeypatch, tmp_path, capsys):
+def test_verify_dvd_unpinned_notices_and_proceeds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     iso = tmp_path / "dvd.iso"
     iso.write_bytes(b"content")
     monkeypatch.setattr(box, "_rhel_dvd_path", lambda name: iso)
@@ -102,7 +112,7 @@ def test_verify_dvd_unpinned_notices_and_proceeds(monkeypatch, tmp_path, capsys)
     assert "not verified" in err
 
 
-def test_verify_dvd_pass(monkeypatch, tmp_path):
+def test_verify_dvd_pass(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     iso = tmp_path / "dvd.iso"
     iso.write_bytes(b"content")
     monkeypatch.setattr(box, "_rhel_dvd_path", lambda name: iso)
@@ -115,7 +125,7 @@ def test_verify_dvd_pass(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # build_boxes hook — verify for a RHEL BUILD, never for REUSE / non-base        #
 # --------------------------------------------------------------------------- #
-def _stub_build_env(monkeypatch, verified):
+def _stub_build_env(monkeypatch: pytest.MonkeyPatch, verified: list[object]) -> None:
     monkeypatch.setattr(box, "probe", lambda: _FACTS)
     monkeypatch.setattr(box, "ensure_resolved", lambda: None)
     monkeypatch.setattr(box.cli, "build_deps", lambda verb, ts: _fake_deps())
@@ -127,35 +137,37 @@ def _stub_build_env(monkeypatch, verified):
     monkeypatch.setattr(box, "_ensure_component_artifacts", lambda plan, facts: None)
 
 
-def test_build_boxes_verifies_dvd_on_rhel_force_build(monkeypatch):
-    verified: list = []
+def test_build_boxes_verifies_dvd_on_rhel_force_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    verified: list[object] = []
     _stub_build_env(monkeypatch, verified)
     box.build_boxes([_BASE_BOX], force=True)
     assert verified == [_ENTRY]
 
 
-def test_build_boxes_verifies_dvd_on_rhel_build_decision(monkeypatch):
-    verified: list = []
+def test_build_boxes_verifies_dvd_on_rhel_build_decision(monkeypatch: pytest.MonkeyPatch) -> None:
+    verified: list[object] = []
     _stub_build_env(monkeypatch, verified)
     monkeypatch.setattr(box, "box_decision", lambda name: _decision("BUILD"))
     box.build_boxes([_BASE_BOX], force=False)
     assert verified == [_ENTRY]
 
 
-def test_build_boxes_skips_dvd_on_rhel_reuse_decision(monkeypatch):
-    verified: list = []
+def test_build_boxes_skips_dvd_on_rhel_reuse_decision(monkeypatch: pytest.MonkeyPatch) -> None:
+    verified: list[object] = []
     _stub_build_env(monkeypatch, verified)
     monkeypatch.setattr(box, "box_decision", lambda name: _decision("REUSE"))
     box.build_boxes([_BASE_BOX], force=False)
     assert verified == []
 
 
-def test_build_boxes_ensures_exporter_binary_for_exporter_box(monkeypatch, tmp_path):
+def test_build_boxes_ensures_exporter_binary_for_exporter_box(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # The mq-ubuntu (mq-client) bake needs the prebuilt mq_prometheus, so build_boxes ensures
     # it (in the Go container) before baking — #1065.
-    verified: list = []
+    verified: list[object] = []
     _stub_build_env(monkeypatch, verified)
-    ensured: list = []
+    ensured: list[object] = []
     monkeypatch.setattr(box, "cache", lambda *parts: tmp_path)
     monkeypatch.setattr(
         box.mqexporter,
@@ -168,25 +180,27 @@ def test_build_boxes_ensures_exporter_binary_for_exporter_box(monkeypatch, tmp_p
     assert ensured == [(tmp_path, box.DEFAULT_MQ_VERSION)]
 
 
-def test_build_boxes_skips_dvd_for_non_base_box(monkeypatch):
+def test_build_boxes_skips_dvd_for_non_base_box(monkeypatch: pytest.MonkeyPatch) -> None:
     # A RHEL fat box pulls in its base box as a dependency (ensured, never forced): with
     # the base cached (REUSE) no DVD is consumed, and the fat box itself never needs one.
-    verified: list = []
+    verified: list[object] = []
     _stub_build_env(monkeypatch, verified)
     monkeypatch.setattr(box, "box_decision", lambda name: _decision("REUSE"))
     box.build_boxes(["mq-rdqm-rhel9"], force=True)
     assert verified == []
 
 
-def test_build_boxes_verifies_dvd_when_a_fat_box_needs_an_uncached_base(monkeypatch):
-    verified: list = []
+def test_build_boxes_verifies_dvd_when_a_fat_box_needs_an_uncached_base(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    verified: list[object] = []
     _stub_build_env(monkeypatch, verified)
     monkeypatch.setattr(box, "box_decision", lambda name: _decision("BUILD"))
     box.build_boxes(["mq-rdqm-rhel9"], force=False)
     assert verified == [_ENTRY]
 
 
-def test_verify_dvd_refuses_an_entry_without_point_or_iso():
+def test_verify_dvd_refuses_an_entry_without_point_or_iso() -> None:
     broken = dataclasses.replace(_ENTRY, point=None)
     with pytest.raises(box.VersionError, match="needs point and iso"):
         box.verify_rhel_dvd(broken)

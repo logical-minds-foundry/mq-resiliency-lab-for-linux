@@ -91,14 +91,14 @@ def _invalid_escapes(text: str) -> list[str]:
     return bad
 
 
-def test_alloy_config_valid_river_escapes_fanout_on():
+def test_alloy_config_valid_river_escapes_fanout_on() -> None:
     assert _invalid_escapes(_render()) == []
 
 
-def test_alloy_config_valid_river_escapes_fanout_off():
+def test_alloy_config_valid_river_escapes_fanout_off() -> None:
     assert _invalid_escapes(_render(alloy_fanout_opensearch=False, alloy_tail_mqweb=False)) == []
 
 
-def test_guard_detects_the_1029_regression():
+def test_guard_detects_the_1029_regression() -> None:
     # The pre-fix line — a double-quoted `\.` — must be flagged, or the guard is inert.
     assert _invalid_escapes(r'regex = "(alloy|data-prepper)\.service"') == ["\\."]

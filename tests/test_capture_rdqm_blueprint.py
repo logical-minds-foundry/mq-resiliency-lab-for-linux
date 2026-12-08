@@ -7,6 +7,7 @@ contract statically because the live run needs the RDQM arm up (the human runs i
 import pathlib
 import re
 import subprocess
+from pathlib import Path
 
 import jinja2
 import yaml
@@ -73,21 +74,21 @@ def _redact(text: str) -> str:
     return result.stdout
 
 
-def test_capture_targets_both_rdqm_sites():
+def test_capture_targets_both_rdqm_sites() -> None:
     assert _capture_play()["hosts"] == "rdqm_a:rdqm_b"
 
 
-def test_capture_is_the_only_play():
+def test_capture_is_the_only_play() -> None:
     assert len(_plays()) == 1
 
 
-def test_capture_any_host_failure_aborts_every_host():
+def test_capture_any_host_failure_aborts_every_host() -> None:
     # A preflight failure on ONE node must stop the run everywhere before any write —
     # otherwise the healthy nodes would still lay down a partial tree that looks complete.
     assert _capture_play()["any_errors_fatal"] is True
 
 
-def test_capture_remote_tasks_are_read_only():
+def test_capture_remote_tasks_are_read_only() -> None:
     for task in _capture_play()["tasks"]:
         mod = _module(task)
         if task.get("delegate_to") == "localhost":
@@ -97,19 +98,19 @@ def test_capture_remote_tasks_are_read_only():
             assert task.get("changed_when") is False, f"{task['name']}: must be changed_when: false"
 
 
-def test_capture_never_swallows_errors():
+def test_capture_never_swallows_errors() -> None:
     for task in _capture_play()["tasks"]:
         assert "failed_when" not in task or task["failed_when"] is not False, task["name"]
         assert "ignore_errors" not in task, task["name"]
         assert "|| true" not in _body(task), task["name"]
 
 
-def test_capture_never_reads_secret_material():
+def test_capture_never_reads_secret_material() -> None:
     for task in _capture_play()["tasks"]:
         assert not _SECRET_PATTERNS.search(_body(task)), f"{task['name']} touches secret material"
 
 
-def test_capture_redacts_drbd_shared_secret():
+def test_capture_redacts_drbd_shared_secret() -> None:
     tasks = {t.get("register"): t for t in _capture_play()["tasks"]}
     # Both items that can print a DRBD net section (the effective dump and the raw files).
     for reg in ("cap_drbd_dump", "cap_drbd_conf"):
@@ -117,7 +118,7 @@ def test_capture_redacts_drbd_shared_secret():
         assert "pipefail" in _body(tasks[reg]), reg
 
 
-def test_redaction_expression_scrubs_quoted_and_bare_secrets():
+def test_redaction_expression_scrubs_quoted_and_bare_secrets() -> None:
     sample = (
         "    net {\n"
         '        shared-secret    "s3cr3t-quoted";\n'
@@ -131,19 +132,19 @@ def test_redaction_expression_scrubs_quoted_and_bare_secrets():
     assert "cram-hmac-alg    sha1;" in out  # neighbouring options untouched
 
 
-def test_redaction_expression_leaves_secretless_config_unchanged():
+def test_redaction_expression_leaves_secretless_config_unchanged() -> None:
     sample = "resource rdqmapp {\n    protocol C;\n}\n"
     assert _redact(sample) == sample
 
 
-def test_capture_preflight_precedes_every_write():
+def test_capture_preflight_precedes_every_write() -> None:
     tasks = _capture_play()["tasks"]
     first_write = next(i for i, t in enumerate(tasks) if _is_write(t))
     preflight = [i for i, t in enumerate(tasks) if "preflight" in t["name"]]
     assert preflight and max(preflight) < first_write
 
 
-def test_capture_preflight_checks_rdqm_health_and_fresh_output():
+def test_capture_preflight_checks_rdqm_health_and_fresh_output() -> None:
     names = " ".join(t["name"] for t in _capture_play()["tasks"] if "preflight" in t["name"])
     assert "HA status" in names  # RDQM healthy, not merely present
     assert "does not exist" in names  # never merge into an older capture tree
@@ -161,7 +162,7 @@ def _nonempty_check() -> dict:
     return check
 
 
-def test_capture_writes_every_item_once():
+def test_capture_writes_every_item_once() -> None:
     items = _capture_play()["vars"]["cap_items"]
     keys = [item["key"] for item in items]
     assert sorted(keys) == sorted(_ITEMS)
@@ -181,7 +182,7 @@ def _task_by_register(reg: str) -> dict:
     return task
 
 
-def test_rdqmstatus_items_fold_stderr_into_the_capture():
+def test_rdqmstatus_items_fold_stderr_into_the_capture() -> None:
     # rdqmstatus prints its whole report on stderr with an empty stdout (rc 0) — observed on
     # the live rdqm-rhel arm. Both rdqmstatus items must carry that report as their data.
     for reg in ("cap_rdqmstatus_qm", "cap_rdqmstatus_group"):
@@ -190,7 +191,7 @@ def test_rdqmstatus_items_fold_stderr_into_the_capture():
         assert _body(task).rstrip().endswith("2>&1"), reg
 
 
-def test_ha_status_preflight_reads_both_streams():
+def test_ha_status_preflight_reads_both_streams() -> None:
     [check] = [t for t in _capture_play()["tasks"] if "HA status Normal" in t["name"]]
     that = check["ansible.builtin.assert"]["that"]
     assert "cap_rdqmstatus_qm.stdout" in that and "cap_rdqmstatus_qm.stderr" in that
@@ -198,7 +199,7 @@ def test_ha_status_preflight_reads_both_streams():
     assert "cap_rdqmstatus_qm.stdout" in msg and "cap_rdqmstatus_qm.stderr" in msg
 
 
-def test_drbd_config_items_redact_stderr_too():
+def test_drbd_config_items_redact_stderr_too() -> None:
     # stderr is folded in BEFORE the redaction sed, so no stream can bypass it.
     for reg in ("cap_drbd_dump", "cap_drbd_conf"):
         body = _body(_task_by_register(reg))
@@ -212,13 +213,13 @@ def _render(template: str, stdout: str, stderr: str) -> str:
     return env.from_string(template).render(item=item)
 
 
-def test_write_keeps_stderr_alongside_stdout():
+def test_write_keeps_stderr_alongside_stdout() -> None:
     content = _copy_task()["ansible.builtin.copy"]["content"]
     assert _render(content, "data", "") == "data\n"
     assert _render(content, "data", "warn") == "data\n### stderr\nwarn\n"
 
 
-def test_nonempty_check_rejects_empty_and_whitespace_items():
+def test_nonempty_check_rejects_empty_and_whitespace_items() -> None:
     that = _nonempty_check()["ansible.builtin.assert"]["that"]
     tmpl = "{{ " + that + " }}"
     assert _render(tmpl, "data", "") == "True"
@@ -227,7 +228,7 @@ def test_nonempty_check_rejects_empty_and_whitespace_items():
     assert _render(tmpl, " \n", "\n") == "False"
 
 
-def test_nonempty_check_covers_every_item_on_both_streams_before_any_write():
+def test_nonempty_check_covers_every_item_on_both_streams_before_any_write() -> None:
     check = _nonempty_check()
     assert check["loop"] == "{{ cap_items }}"
     that = check["ansible.builtin.assert"]["that"]
@@ -241,14 +242,14 @@ def test_nonempty_check_covers_every_item_on_both_streams_before_any_write():
     assert last_capture < pos < first_write
 
 
-def test_mounts_item_is_never_empty_on_a_non_owner_node():
+def test_mounts_item_is_never_empty_on_a_non_owner_node() -> None:
     # No /var/mqm/vols mount is valid on a non-owner node; the item says so explicitly so the
     # non-empty check can treat every empty file as missing data.
     body = _body(_task_by_register("cap_mounts"))
     assert "END" in body and "no filesystem mounted under /var/mqm/vols" in body
 
 
-def test_mounts_awk_reports_none_when_nothing_matches():
+def test_mounts_awk_reports_none_when_nothing_matches() -> None:
     body = _body(_task_by_register("cap_mounts"))
     match = re.search(r"awk '(.*?)'", body, re.DOTALL)
     assert match, body
@@ -305,12 +306,12 @@ def _fake_drbd_etc(tmp_path: pathlib.Path) -> pathlib.Path:
     return tmp_path
 
 
-def test_key_file_patterns_cover_every_key_and_keystore_type():
+def test_key_file_patterns_cover_every_key_and_keystore_type() -> None:
     patterns = _capture_play()["vars"]["drbd_key_file_case"].split("|")
     assert set(patterns) >= {"*.key", "*.p12", "*.kdb", "*.sth", "*.jks"}
 
 
-def test_drbd_conf_excludes_key_files_by_name_and_by_content(tmp_path):
+def test_drbd_conf_excludes_key_files_by_name_and_by_content(tmp_path: Path) -> None:
     result = _run_drbd_conf(_fake_drbd_etc(tmp_path))
     assert result.returncode == 0, result.stderr
     out = result.stdout
@@ -326,19 +327,19 @@ def test_drbd_conf_excludes_key_files_by_name_and_by_content(tmp_path):
     assert "rdqm-a1.key" in out.split("### ls -l")[1]  # the ls -l listing keeps the name
 
 
-def test_drbd_conf_fails_loudly_on_an_unreadable_drbd_conf(tmp_path):
+def test_drbd_conf_fails_loudly_on_an_unreadable_drbd_conf(tmp_path: Path) -> None:
     # set -euo pipefail: a missing drbd.conf fails the item, never an empty capture.
     (tmp_path / "drbd.d").mkdir()
     assert _run_drbd_conf(tmp_path).returncode != 0
 
 
-def test_both_drbd_items_pipe_through_the_key_block_redaction():
+def test_both_drbd_items_pipe_through_the_key_block_redaction() -> None:
     for reg in ("cap_drbd_dump", "cap_drbd_conf"):
         body = _body(_task_by_register(reg))
         assert re.search(r"\|\s*awk \{\{ drbd_key_block_redact_awk \| quote \}\}\s*$", body), reg
 
 
-def test_key_block_redaction_replaces_every_private_key_block_kind():
+def test_key_block_redaction_replaces_every_private_key_block_kind() -> None:
     sample = (
         "before\n"
         + _KEY_PEM
@@ -355,12 +356,12 @@ def test_key_block_redaction_replaces_every_private_key_block_kind():
     assert out.startswith("before\n") and out.endswith(_CERT_PEM + "after\n")
 
 
-def test_key_block_redaction_handles_a_one_line_block():
+def test_key_block_redaction_handles_a_one_line_block() -> None:
     out = _key_redact("x -----BEGIN PRIVATE KEY-----body-----END PRIVATE KEY----- y\nnext\n")
     assert out == "[private key block redacted at capture (#1603)]\nnext\n"
 
 
-def test_key_block_redaction_drops_an_unterminated_block_and_says_so():
+def test_key_block_redaction_drops_an_unterminated_block_and_says_so() -> None:
     out = _key_redact("head\n-----BEGIN EC PRIVATE KEY-----\nec-body\nmore\n")
     assert "ec-body" not in out and "more" not in out and "PRIVATE KEY" not in out
     assert out == (
@@ -369,7 +370,7 @@ def test_key_block_redaction_drops_an_unterminated_block_and_says_so():
     )
 
 
-def test_key_block_redaction_leaves_keyless_text_unchanged():
+def test_key_block_redaction_leaves_keyless_text_unchanged() -> None:
     sample = "resource rdqmapp {\n    protocol C;\n}\n" + _CERT_PEM
     assert _key_redact(sample) == sample
 
@@ -379,7 +380,7 @@ def _task_by_name(prefix: str) -> dict:
     return task
 
 
-def test_prewrite_guard_rejects_private_key_text_on_either_stream():
+def test_prewrite_guard_rejects_private_key_text_on_either_stream() -> None:
     guard = _task_by_name("check - no capture item carries PRIVATE KEY")
     assert guard["loop"] == "{{ cap_items }}"
     tmpl = "{{ " + guard["ansible.builtin.assert"]["that"] + " }}"
@@ -393,7 +394,7 @@ def test_prewrite_guard_rejects_private_key_text_on_either_stream():
     assert "item.value" not in guard["ansible.builtin.assert"]["fail_msg"]
 
 
-def test_prewrite_guard_runs_after_every_capture_and_before_any_write():
+def test_prewrite_guard_runs_after_every_capture_and_before_any_write() -> None:
     tasks = _capture_play()["tasks"]
     pos = tasks.index(_task_by_name("check - no capture item carries PRIVATE KEY"))
     captures = [i for i, t in enumerate(tasks) if str(t.get("register", "")).startswith("cap_")]
@@ -401,7 +402,7 @@ def test_prewrite_guard_runs_after_every_capture_and_before_any_write():
     assert max(captures) < pos < first_write
 
 
-def test_postwrite_guard_scans_every_written_file_once_after_the_write(tmp_path):
+def test_postwrite_guard_scans_every_written_file_once_after_the_write(tmp_path: Path) -> None:
     tasks = _capture_play()["tasks"]
     scan = _task_by_name("guard - scan the written capture for PRIVATE KEY")
     check = _task_by_name("guard - no written capture file contains PRIVATE KEY")
@@ -423,7 +424,7 @@ def test_postwrite_guard_scans_every_written_file_once_after_the_write(tmp_path)
     assert contentfilter(str(clean), *args) is False
 
 
-def test_postwrite_guard_message_names_the_files():
+def test_postwrite_guard_message_names_the_files() -> None:
     msg = _task_by_name("guard - no written capture file contains PRIVATE KEY")[
         "ansible.builtin.assert"
     ]["fail_msg"]

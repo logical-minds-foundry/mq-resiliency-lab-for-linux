@@ -117,7 +117,7 @@ def _hand_register(tmp_path: Path, image: bytes) -> Path:
     return provider
 
 
-def test_first_reuse_adds_then_second_reuse_skips(tmp_path):
+def test_first_reuse_adds_then_second_reuse_skips(tmp_path: Path) -> None:
     env = _env(tmp_path)
     cache = _cache(tmp_path)
     first = _bash(_reuse(cache), env)
@@ -129,7 +129,7 @@ def test_first_reuse_adds_then_second_reuse_skips(tmp_path):
     assert _adds(tmp_path) == [f"box add --provider libvirt --force obs-ubuntu24 {cache}"]
 
 
-def test_rebaked_cache_is_readded(tmp_path):
+def test_rebaked_cache_is_readded(tmp_path: Path) -> None:
     # A rebake rewrites the cache: a new mtime (and size) means a new identity.
     env = _env(tmp_path)
     cache = _cache(tmp_path)
@@ -142,7 +142,7 @@ def test_rebaked_cache_is_readded(tmp_path):
     assert (_provider(tmp_path) / "box.img").read_bytes() == b"box-v2-rebaked"
 
 
-def test_manifest_change_alone_is_readded(tmp_path):
+def test_manifest_change_alone_is_readded(tmp_path: Path) -> None:
     env = _env(tmp_path)
     cache = _cache(tmp_path)
     assert _bash(_reuse(cache, "h1"), env).returncode == 0
@@ -151,7 +151,9 @@ def test_manifest_change_alone_is_readded(tmp_path):
 
 
 @pytest.mark.parametrize("mode", ["w", "w:gz"], ids=["plain-tar", "legacy-gzip"])
-def test_unstamped_registration_identical_to_the_cache_is_adopted(tmp_path, mode):
+def test_unstamped_registration_identical_to_the_cache_is_adopted(
+    tmp_path: Path, mode: Literal["w", "w:gz"]
+) -> None:
     # Registered before #1248 from this very cache: stamp it, keep its box.img (and so
     # its mtime, which the libvirt base volume is named after), add nothing. The cache
     # may be a plain tar (#1346) or a gzipped one baked earlier; both must compare.
@@ -166,7 +168,7 @@ def test_unstamped_registration_identical_to_the_cache_is_adopted(tmp_path, mode
     assert "registration: current" in _bash(_reuse(cache), env).stdout
 
 
-def test_unstamped_registration_that_differs_is_readded(tmp_path):
+def test_unstamped_registration_that_differs_is_readded(tmp_path: Path) -> None:
     env = _env(tmp_path)
     cache = _cache(tmp_path)
     _hand_register(tmp_path, b"something-else")
@@ -178,7 +180,7 @@ def test_unstamped_registration_that_differs_is_readded(tmp_path):
     assert "registration: current" in _bash(_reuse(cache), env).stdout
 
 
-def test_unstamped_registration_with_other_metadata_is_readded(tmp_path):
+def test_unstamped_registration_with_other_metadata_is_readded(tmp_path: Path) -> None:
     env = _env(tmp_path)
     cache = _cache(tmp_path)
     provider = _hand_register(tmp_path, b"box-v1")
@@ -187,7 +189,7 @@ def test_unstamped_registration_with_other_metadata_is_readded(tmp_path):
     assert len(_adds(tmp_path)) == 1
 
 
-def test_state_is_cheap_and_names_each_case(tmp_path):
+def test_state_is_cheap_and_names_each_case(tmp_path: Path) -> None:
     env = _env(tmp_path)
     cache = _cache(tmp_path)
     state = f'box_reg_state obs-ubuntu24 "$(box_reg_identity "{cache}" h1)"'
@@ -200,7 +202,7 @@ def test_state_is_cheap_and_names_each_case(tmp_path):
     assert _bash(other, env).stdout.strip() == "stale"
 
 
-def test_removed_box_is_readded(tmp_path):
+def test_removed_box_is_readded(tmp_path: Path) -> None:
     # `box clean` / `vagrant box remove` delete the box dir, stamp included.
     env = _env(tmp_path)
     cache = _cache(tmp_path)
@@ -213,7 +215,7 @@ def test_removed_box_is_readded(tmp_path):
     assert len(_adds(tmp_path)) == 2
 
 
-def test_box_register_always_adds_and_stamps(tmp_path):
+def test_box_register_always_adds_and_stamps(tmp_path: Path) -> None:
     # The BUILD / FORCE-BUILD path: always add, then a REUSE of that cache is current.
     env = _env(tmp_path)
     cache = _cache(tmp_path)
@@ -227,7 +229,7 @@ def test_box_register_always_adds_and_stamps(tmp_path):
     assert "registration: current" in _bash(_reuse(cache), env).stdout
 
 
-def test_box_register_fails_loud_when_nothing_registered(tmp_path):
+def test_box_register_fails_loud_when_nothing_registered(tmp_path: Path) -> None:
     env = _env(tmp_path, FAKE_VAGRANT_EMPTY="1")
     cache = _cache(tmp_path)
     result = _bash(_reuse(cache), env)
@@ -235,13 +237,13 @@ def test_box_register_fails_loud_when_nothing_registered(tmp_path):
     assert "has no registered box.img to stamp" in result.stderr
 
 
-def test_same_as_cache_is_false_when_unregistered(tmp_path):
+def test_same_as_cache_is_false_when_unregistered(tmp_path: Path) -> None:
     cache = _cache(tmp_path)
     result = _bash(f'box_reg_same_as_cache obs-ubuntu24 "{cache}"', _env(tmp_path))
     assert result.returncode == 1
 
 
-def test_slashed_name_is_escaped(tmp_path):
+def test_slashed_name_is_escaped(tmp_path: Path) -> None:
     env = _env(tmp_path)
     cache = _cache(tmp_path)
     script = (
@@ -255,7 +257,7 @@ def test_slashed_name_is_escaped(tmp_path):
     assert (tmp_path / "vagrant-home" / "boxes" / "rhel-VAGRANTSLASH-9-x86_64").is_dir()
 
 
-def test_identity_names_path_size_mtime_and_manifest(tmp_path):
+def test_identity_names_path_size_mtime_and_manifest(tmp_path: Path) -> None:
     cache = tmp_path / "x.box"
     cache.write_bytes(b"12345")
     os.utime(cache, (1_234, 1_234))
@@ -264,7 +266,7 @@ def test_identity_names_path_size_mtime_and_manifest(tmp_path):
 
 
 @pytest.mark.parametrize("builder", ["build-fatbox.sh", "rhel/build-box.sh"])
-def test_builders_package_an_uncompressed_tar(builder):
+def test_builders_package_an_uncompressed_tar(builder: str) -> None:
     # box.img is already a compressed qcow2 (qemu-img convert -c); gzipping the .box
     # on top bought ~1-2% for minutes of single-threaded CPU per bake (#1346).
     lines = (BOXES / builder).read_text().splitlines()

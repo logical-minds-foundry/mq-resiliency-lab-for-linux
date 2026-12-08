@@ -29,7 +29,7 @@ def _run(*args: str, cache_dir: Path | None = None) -> subprocess.CompletedProce
     )
 
 
-def test_no_args_dies_with_usage():
+def test_no_args_dies_with_usage() -> None:
     result = _run()
     assert result.returncode == 2
     assert "--major is required" in result.stderr
@@ -37,7 +37,7 @@ def test_no_args_dies_with_usage():
 
 
 @pytest.mark.parametrize("flag", ["--major", "--point", "--iso"])
-def test_each_catalog_flag_is_required(flag):
+def test_each_catalog_flag_is_required(flag: str) -> None:
     i = _CATALOG.index(flag)
     result = _run(*_CATALOG[:i], *_CATALOG[i + 2 :], *_VIRT)
     assert result.returncode == 2
@@ -52,7 +52,7 @@ def test_each_catalog_flag_is_required(flag):
         ("--iso", "/abs/dvd.iso", "--iso is a filename under build/state/"),
     ],
 )
-def test_invalid_catalog_values_die(flag, value, message):
+def test_invalid_catalog_values_die(flag: str, value: str, message: str) -> None:
     args = list(_CATALOG)
     args[args.index(flag) + 1] = value
     result = _run(*args, *_VIRT)
@@ -60,25 +60,25 @@ def test_invalid_catalog_values_die(flag, value, message):
     assert message in result.stderr
 
 
-def test_missing_cpu_mode_dies_with_usage():
+def test_missing_cpu_mode_dies_with_usage() -> None:
     result = _run(*_CATALOG, "--domain-type", "kvm")
     assert result.returncode != 0
     assert "--cpu-mode" in result.stderr
 
 
-def test_invalid_domain_type_dies():
+def test_invalid_domain_type_dies() -> None:
     result = _run(*_CATALOG, "--domain-type", "bogus", "--cpu-mode", "maximum")
     assert result.returncode != 0
     assert "--domain-type must be 'kvm' or 'qemu'" in result.stderr
 
 
-def test_unknown_arg_dies():
+def test_unknown_arg_dies() -> None:
     result = _run(*_CATALOG, *_VIRT, "--bogus")
     assert result.returncode == 2
     assert "unknown arg: --bogus" in result.stderr
 
 
-def test_dry_run_cache_follows_the_box_name(tmp_path):
+def test_dry_run_cache_follows_the_box_name(tmp_path: Path) -> None:
     # The cache artifact follows the new box name rhel/<major>-x86_64 -> rhel-<major>-x86_64.box,
     # matching box.base_cache_artifact (#1274).
     result = _run(*_CATALOG, *_VIRT, "--dry-run", cache_dir=tmp_path)
@@ -87,7 +87,7 @@ def test_dry_run_cache_follows_the_box_name(tmp_path):
     assert "decision:  BUILD" in result.stdout
 
 
-def test_dry_run_reuses_a_present_cache(tmp_path):
+def test_dry_run_reuses_a_present_cache(tmp_path: Path) -> None:
     (tmp_path / "rhel-9-x86_64.box").write_text("fake")
     result = _run(*_CATALOG, *_VIRT, "--dry-run", cache_dir=tmp_path)
     assert result.returncode == 0, result.stderr
@@ -97,7 +97,7 @@ def test_dry_run_reuses_a_present_cache(tmp_path):
 _RHEL10 = ["--major", "10", "--point", "10.2", "--iso", "rhel-10.2-x86_64-dvd.iso"]
 
 
-def test_rhel10_dry_run_names_its_box_cache_and_the_shared_kickstart(tmp_path):
+def test_rhel10_dry_run_names_its_box_cache_and_the_shared_kickstart(tmp_path: Path) -> None:
     # T10 (#1286): RHEL 10's Anaconda takes the shared ks.cfg unchanged, so no
     # ks-10.cfg is committed and the shared file is the one chosen.
     assert not SCRIPT.with_name("ks-10.cfg").exists()
@@ -107,7 +107,7 @@ def test_rhel10_dry_run_names_its_box_cache_and_the_shared_kickstart(tmp_path):
     assert "kickstart: ks.cfg" in result.stdout
 
 
-def test_a_per_major_kickstart_is_chosen_when_present(tmp_path):
+def test_a_per_major_kickstart_is_chosen_when_present(tmp_path: Path) -> None:
     """ks-<major>.cfg beside the script wins for that major only (copy of the builder,
     since no per-major kickstart is committed); the other majors keep ks.cfg."""
     boxes = tmp_path / "lab" / "boxes"

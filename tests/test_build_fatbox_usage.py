@@ -34,13 +34,13 @@ def _args_with_arch(value: str | None) -> list[str]:
     return [*args[: i + 1], value, *args[i + 2 :]]
 
 
-def test_missing_arch_dies():
+def test_missing_arch_dies() -> None:
     result = _run(*_args_with_arch(None))
     assert result.returncode != 0
     assert "--arch must be 'aarch64' or 'x86_64'" in result.stderr
 
 
-def test_invalid_arch_dies():
+def test_invalid_arch_dies() -> None:
     result = _run(*_args_with_arch("bogus"))
     assert result.returncode != 0
     assert "(got 'bogus')" in result.stderr
