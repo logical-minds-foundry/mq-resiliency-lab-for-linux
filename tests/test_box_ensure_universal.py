@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import io
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from typer.testing import CliRunner
@@ -22,6 +23,13 @@ from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from tests import test_cli_commons as com
 from tests.fakes import RecordingRunner
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    import pytest
+
+    from mqlab.runner import Command
 
 _SRC = Path(cli.__file__).parent
 
@@ -39,7 +47,7 @@ class _EventRunner(RecordingRunner):
         super().__init__()
         self.events = events
 
-    def run(self, command, on_line) -> int:  # noqa: ANN001, ARG002
+    def run(self, command: Command, on_line: Callable[[str], None]) -> int:  # noqa: ARG002
         self.recorded.append(command)
         self.events.append(" ".join(command.argv))
         return 0
@@ -57,7 +65,7 @@ def _deps(runner: RecordingRunner) -> cli.Deps:
 # --------------------------------------------------------------------------- #
 # the shared helper
 # --------------------------------------------------------------------------- #
-def test_ensure_boxes_reconciles_then_ensures(monkeypatch):
+def test_ensure_boxes_reconciles_then_ensures(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, list[str], bool | None]] = []
     monkeypatch.setattr(
         cli, "_reconcile_box_meta", lambda g, *, step: calls.append(("reconcile", g, step))
@@ -70,10 +78,10 @@ def test_ensure_boxes_reconciles_then_ensures(monkeypatch):
     ]
 
 
-def test_ensure_boxes_times_each_step_under_its_label(monkeypatch):
+def test_ensure_boxes_times_each_step_under_its_label(monkeypatch: pytest.MonkeyPatch) -> None:
     labels: list[str] = []
 
-    def timed(label, fn) -> None:  # noqa: ANN001
+    def timed(label: str, fn: Callable[[], None]) -> None:
         labels.append(label)
         fn()
 
@@ -84,7 +92,9 @@ def test_ensure_boxes_times_each_step_under_its_label(monkeypatch):
 # --------------------------------------------------------------------------- #
 # commons up: boxes ensured for every commons member, before any `vagrant up`
 # --------------------------------------------------------------------------- #
-def test_commons_prereqs_ensure_boxes_for_every_commons_member_first(monkeypatch, tmp_path):
+def test_commons_prereqs_ensure_boxes_for_every_commons_member_first(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     com._seed(monkeypatch, tmp_path)
     order: list[str] = []
     guests_seen: list[list[str]] = []
@@ -103,7 +113,9 @@ def test_commons_prereqs_ensure_boxes_for_every_commons_member_first(monkeypatch
     assert order == ["boxes", "mq", "prerequisites"]
 
 
-def test_commons_up_ensures_boxes_before_any_vagrant_up(monkeypatch, tmp_path):
+def test_commons_up_ensures_boxes_before_any_vagrant_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """End-to-end through the verb, with the real _ensure_prereqs_for_commons: the box
     ensure runs before the first `vagrant up` the commons-up steps issue."""
     com._seed(monkeypatch, tmp_path)
@@ -121,7 +133,7 @@ def test_commons_up_ensures_boxes_before_any_vagrant_up(monkeypatch, tmp_path):
     assert events.index("box ensure") < ups[0]
 
 
-def test_bootstrap_vms_phase_declares_the_box_ensure():
+def test_bootstrap_vms_phase_declares_the_box_ensure() -> None:
     """The vms phase (the bootstrap `vagrant up`) declares `boxes`, which
     _ensure_prereqs_for_stack dispatches to the same _ensure_boxes."""
     vms = next(p for p in PHASES if p.name == VMS)
@@ -162,17 +174,17 @@ def _vagrant_up_sites() -> set[tuple[str, str]]:
     return sites
 
 
-def test_vagrant_up_detector_ignores_argv_comparisons():
+def test_vagrant_up_detector_ignores_argv_comparisons() -> None:
     assert not _is_vagrant_up(ast.parse('argv[:2] == ["vagrant", "up"]', mode="eval").body)
     assert not _is_vagrant_up(ast.parse('Command(["vagrant", "ssh", g])', mode="eval").body)
     assert _is_vagrant_up(ast.parse('Command(["vagrant", "up", g], cwd=x)', mode="eval").body)
 
 
-def test_every_vagrant_up_site_is_box_ensured():
+def test_every_vagrant_up_site_is_box_ensured() -> None:
     assert _vagrant_up_sites() == set(_BOX_ENSURED_VAGRANT_UP_SITES)
 
 
-def test_commons_up_step_builders_only_reached_from_commons_up():
+def test_commons_up_step_builders_only_reached_from_commons_up() -> None:
     """The commons `vagrant up` builders are reached only via `commons up`, whose prereq
     stage runs the box ensure — no other verb can issue their `vagrant up` unguarded."""
     tree = ast.parse((_SRC / "cli.py").read_text())

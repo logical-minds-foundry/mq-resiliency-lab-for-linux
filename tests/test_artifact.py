@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from mqlab import artifact
-from mqlab.versions import load_catalog
+from mqlab.versions import BoxEntry, load_catalog
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -15,11 +15,11 @@ if TYPE_CHECKING:
 _NAME = "9.4.5.0-IBM-MQ-Advanced-for-Developers-UbuntuLinuxARM64.tar.gz"
 
 
-def _sha(p):
+def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def _arm64_box(role: str):
+def _arm64_box(role: str) -> BoxEntry:
     """A catalog Ubuntu box pinned to aarch64, so the tarball arch is host-independent."""
     cat = load_catalog()
     entry = cat.box(role, cat.infra)
@@ -30,13 +30,13 @@ _BOXES = {_arm64_box("mq-client")}
 
 
 @pytest.fixture
-def mqdir(tmp_path):
+def mqdir(tmp_path: Path) -> Path:
     d = tmp_path / "build" / "cache" / "mq"
     d.mkdir(parents=True)
     return d
 
 
-def test_cache_hit_uses_local_copy_and_verifies_sha(mqdir):
+def test_cache_hit_uses_local_copy_and_verifies_sha(mqdir: Path) -> None:
     (mqdir / _NAME).write_bytes(b"TARBALL")
     (mqdir / f"{_NAME}.sha256").write_text(_sha(mqdir / _NAME) + f"  {_NAME}\n")
     calls = []
@@ -47,8 +47,8 @@ def test_cache_hit_uses_local_copy_and_verifies_sha(mqdir):
     assert out == [mqdir / _NAME]
 
 
-def test_cache_miss_downloads_then_returns(mqdir):
-    def fake_fetch(n, dest):
+def test_cache_miss_downloads_then_returns(mqdir: Path) -> None:
+    def fake_fetch(n: str, dest: Path) -> None:
         dest.write_bytes(b"DOWNLOADED")
 
     out = artifact.ensure_mq_tarballs_for_boxes(_BOXES, "9.4.5.0", mqdir, fetch=fake_fetch)
@@ -56,7 +56,9 @@ def test_cache_miss_downloads_then_returns(mqdir):
     assert out == [mqdir / _NAME]
 
 
-def test_missing_sidecar_is_recorded_loudly_never_silently_skipped(mqdir, capsys):
+def test_missing_sidecar_is_recorded_loudly_never_silently_skipped(
+    mqdir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     # IBM publishes no checksum beside the tarballs, so a hand-placed tarball with no
     # sidecar gets its digest RECORDED (with a NOTICE) rather than passing unverified;
     # a later acquire then verifies against it (#1407).
@@ -71,25 +73,25 @@ def test_missing_sidecar_is_recorded_loudly_never_silently_skipped(mqdir, capsys
         artifact.ensure_mq_tarballs_for_boxes(_BOXES, "9.4.5.0", mqdir, fetch=lambda n, d: None)
 
 
-def test_sha_mismatch_raises(mqdir):
+def test_sha_mismatch_raises(mqdir: Path) -> None:
     (mqdir / _NAME).write_bytes(b"TARBALL")
     (mqdir / f"{_NAME}.sha256").write_text("deadbeef  " + _NAME + "\n")
     with pytest.raises(ValueError, match="sha256 mismatch"):
         artifact.ensure_mq_tarballs_for_boxes(_BOXES, "9.4.5.0", mqdir, fetch=lambda n, d: None)
 
 
-def test_fetch_failure_propagates(mqdir):
-    def boom(n, dest):
+def test_fetch_failure_propagates(mqdir: Path) -> None:
+    def boom(n: str, dest: Path) -> None:
         raise RuntimeError("network down")
 
     with pytest.raises(RuntimeError, match="network down"):
         artifact.ensure_mq_tarballs_for_boxes(_BOXES, "9.4.5.0", mqdir, fetch=boom)
 
 
-def test_boxes_sharing_a_tarball_fetch_it_once(mqdir):
+def test_boxes_sharing_a_tarball_fetch_it_once(mqdir: Path) -> None:
     calls = []
 
-    def fake_fetch(n, dest):
+    def fake_fetch(n: str, dest: Path) -> None:
         calls.append(n)
         dest.write_bytes(b"DOWNLOADED")
 
@@ -99,12 +101,12 @@ def test_boxes_sharing_a_tarball_fetch_it_once(mqdir):
     assert out == [mqdir / _NAME]
 
 
-def test_mq_tarball_url():
+def test_mq_tarball_url() -> None:
     name = "9.4.5.0-IBM-MQ-Advanced-for-Developers-UbuntuLinuxARM64.tar.gz"
     assert artifact.mq_tarball_url(name) == f"{artifact.MQ_CDN_BASE}/{name}"
 
 
-def test_download_mq_tarball_writes_dest_and_records_sidecar(tmp_path):
+def test_download_mq_tarball_writes_dest_and_records_sidecar(tmp_path: Path) -> None:
     seen = {}
 
     def fake_download(url: str, part: Path) -> None:
@@ -119,7 +121,7 @@ def test_download_mq_tarball_writes_dest_and_records_sidecar(tmp_path):
     assert hashlib.sha256(b"TARBALL").hexdigest() in sidecar.read_text()
 
 
-def test_download_mq_tarball_keeps_existing_sidecar(tmp_path):
+def test_download_mq_tarball_keeps_existing_sidecar(tmp_path: Path) -> None:
     dest = tmp_path / "x.tar.gz"
     (tmp_path / "x.tar.gz.sha256").write_text("preexisting  x.tar.gz\n")
 

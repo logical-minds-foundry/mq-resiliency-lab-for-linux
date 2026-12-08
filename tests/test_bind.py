@@ -18,7 +18,7 @@ TOPO = {
 }
 
 
-def test_forward_zone_files_have_soa_ns_and_records():
+def test_forward_zone_files_have_soa_ns_and_records() -> None:
     out = render(TOPO)
     client = out["client.com.zone"]
     # SOA + NS point at the client infra's primary A record (never the CNAME)
@@ -33,13 +33,13 @@ def test_forward_zone_files_have_soa_ns_and_records():
     assert "infra-svc-ext.service.com. IN A 10.60.0.9" in svc
 
 
-def test_reverse_zone_files_and_ptr_dotting():
+def test_reverse_zone_files_and_ptr_dotting() -> None:
     out = render(TOPO)
     rev = out["1.10.10.in-addr.arpa.zone"]
     assert "11.1.10.10.in-addr.arpa. IN PTR qm-a1-data-a.client.com." in rev
 
 
-def test_authority_and_forwarding_split():
+def test_authority_and_forwarding_split() -> None:
     out = render(TOPO)
     # client infra masters client.com + every reverse zone, forwards service.com to the svc peer
     local_c = out["named.conf.local.infra-client"]
@@ -57,12 +57,12 @@ def test_authority_and_forwarding_split():
     assert "forward only;" in out["named.conf.options.infra-svc"]
 
 
-def test_infra_by_org_rejects_undefined_host():
+def test_infra_by_org_rejects_undefined_host() -> None:
     with pytest.raises(DnsError, match="infra group references undefined host: ghost"):
         _infra_by_org({"groups": {"infra": ["ghost"]}, "nodes": {}})
 
 
-def test_infra_by_org_rejects_two_nodes_for_one_org():
+def test_infra_by_org_rejects_two_nodes_for_one_org() -> None:
     topo = {
         "groups": {"infra": ["a", "b"]},
         "nodes": {"a": {"nics": {}}, "b": {"nics": {}}},  # both default to client
@@ -71,13 +71,13 @@ def test_infra_by_org_rejects_two_nodes_for_one_org():
         _infra_by_org(topo)
 
 
-def test_infra_by_org_requires_a_node_per_org():
+def test_infra_by_org_requires_a_node_per_org() -> None:
     topo = {"groups": {"infra": ["infra-client"]}, "nodes": {"infra-client": {"nics": {}}}}
     with pytest.raises(DnsError, match="no infra node for org 'service'"):
         _infra_by_org(topo)
 
 
-def test_lab_render_real_topology():
+def test_lab_render_real_topology() -> None:
     out = lab_render()
     assert "client.com.zone" in out
     assert "service.com.zone" in out
@@ -92,7 +92,7 @@ def test_lab_render_real_topology():
     assert "rdqm-vip-b.client.com. IN A 10.10.2.100" in out["client.com.zone"]
 
 
-def test_host_dns_facts_resolver_self_and_fqdn():
+def test_host_dns_facts_resolver_self_and_fqdn() -> None:
     facts = host_dns_facts(TOPO)
     # a client-org QM points at infra-client on the shared data-a plane
     assert facts["qm-a1"] == {
@@ -106,12 +106,12 @@ def test_host_dns_facts_resolver_self_and_fqdn():
     assert facts["infra-svc"]["fqdn"] == "infra-svc.service.com"
 
 
-def test_host_dns_facts_skips_interfaceless_nodes():
+def test_host_dns_facts_skips_interfaceless_nodes() -> None:
     topo = {**TOPO, "nodes": {**TOPO["nodes"], "ghost": {"nics": {}}}}
     assert "ghost" not in host_dns_facts(topo)
 
 
-def test_resolver_ip_raises_without_a_shared_plane():
+def test_resolver_ip_raises_without_a_shared_plane() -> None:
     infra = _infra_by_org(TOPO)
     with pytest.raises(DnsError, match="shares no plane with its infra node"):
         _resolver_ip("lonely", {"nics": {"net-hb-a": "172.16.1.1"}}, infra)

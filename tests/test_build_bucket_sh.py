@@ -52,7 +52,7 @@ def _resolve(bucket: str, env: dict[str, str]) -> subprocess.CompletedProcess[st
     )
 
 
-def test_env_var_wins(tmp_path: Path):
+def test_env_var_wins(tmp_path: Path) -> None:
     state = tmp_path / "main" / "build" / "state"
     state.mkdir(parents=True)
     _stub_mqlab(tmp_path, "echo SHOULD-NOT-RUN; exit 9")
@@ -62,7 +62,7 @@ def test_env_var_wins(tmp_path: Path):
 
 
 @pytest.mark.parametrize("bucket", ["cache", "state", "work", "temp"])
-def test_each_bucket_reads_its_own_env_var(tmp_path: Path, bucket: str):
+def test_each_bucket_reads_its_own_env_var(tmp_path: Path, bucket: str) -> None:
     path = tmp_path / bucket
     path.mkdir()
     result = _resolve(bucket, _env(tmp_path, **{f"MQLAB_{bucket.upper()}_DIR": str(path)}))
@@ -70,7 +70,7 @@ def test_each_bucket_reads_its_own_env_var(tmp_path: Path, bucket: str):
     assert result.stdout == f"{path}\n"
 
 
-def test_falls_back_to_mqlab_build_path(tmp_path: Path):
+def test_falls_back_to_mqlab_build_path(tmp_path: Path) -> None:
     state = tmp_path / "main" / "build" / "state"
     state.mkdir(parents=True)
     _stub_mqlab(tmp_path, f'[ "$*" = "build path state" ] || exit 7; echo "{state}"')
@@ -79,13 +79,13 @@ def test_falls_back_to_mqlab_build_path(tmp_path: Path):
     assert result.stdout == f"{state}\n"
 
 
-def test_no_env_and_no_mqlab_fails_loud(tmp_path: Path):
+def test_no_env_and_no_mqlab_fails_loud(tmp_path: Path) -> None:
     result = _resolve("state", _env(tmp_path))
     assert result.returncode == 1
     assert "MQLAB_STATE_DIR is unset and mqlab is not on PATH" in result.stderr
 
 
-def test_mqlab_failure_fails_loud(tmp_path: Path):
+def test_mqlab_failure_fails_loud(tmp_path: Path) -> None:
     _stub_mqlab(tmp_path, "echo 'git failed' >&2; exit 1")
     result = _resolve("state", _env(tmp_path))
     assert result.returncode == 1
@@ -93,13 +93,13 @@ def test_mqlab_failure_fails_loud(tmp_path: Path):
     assert "git failed" in result.stderr  # mqlab's own reason is passed through
 
 
-def test_relative_path_is_refused(tmp_path: Path):
+def test_relative_path_is_refused(tmp_path: Path) -> None:
     result = _resolve("state", _env(tmp_path, MQLAB_STATE_DIR="build/state"))
     assert result.returncode == 1
     assert "not an absolute path" in result.stderr
 
 
-def test_missing_bucket_is_refused_not_created(tmp_path: Path):
+def test_missing_bucket_is_refused_not_created(tmp_path: Path) -> None:
     absent = tmp_path / "nowhere" / "build" / "state"
     result = _resolve("state", _env(tmp_path, MQLAB_STATE_DIR=str(absent)))
     assert result.returncode == 1
@@ -108,7 +108,7 @@ def test_missing_bucket_is_refused_not_created(tmp_path: Path):
     assert not absent.exists()
 
 
-def test_unknown_bucket_is_a_usage_error(tmp_path: Path):
+def test_unknown_bucket_is_a_usage_error(tmp_path: Path) -> None:
     result = _resolve("bogus", _env(tmp_path))
     assert result.returncode == 2
     assert "unknown bucket 'bogus'" in result.stderr
@@ -137,7 +137,7 @@ def _secret(checkout: Path, name: str, env: dict[str, str]) -> subprocess.Comple
     )
 
 
-def test_lab_secret_writes_into_the_shared_state_bucket(tmp_path: Path):
+def test_lab_secret_writes_into_the_shared_state_bucket(tmp_path: Path) -> None:
     checkout = _fake_checkout(tmp_path)
     state = tmp_path / "repo" / "build" / "state"
     state.mkdir(parents=True)
@@ -155,7 +155,7 @@ def test_lab_secret_writes_into_the_shared_state_bucket(tmp_path: Path):
     assert not (checkout / "build").exists()
 
 
-def test_lab_secret_refuses_without_a_resolvable_bucket(tmp_path: Path):
+def test_lab_secret_refuses_without_a_resolvable_bucket(tmp_path: Path) -> None:
     checkout = _fake_checkout(tmp_path)
     result = _secret(checkout, "mqweb_aes_passphrase", _env(tmp_path))
     assert result.returncode == 1
@@ -164,7 +164,7 @@ def test_lab_secret_refuses_without_a_resolvable_bucket(tmp_path: Path):
     assert not (checkout / "build").exists()
 
 
-def test_lab_secret_refuses_a_missing_state_bucket(tmp_path: Path):
+def test_lab_secret_refuses_a_missing_state_bucket(tmp_path: Path) -> None:
     checkout = _fake_checkout(tmp_path)
     absent = tmp_path / "repo" / "build" / "state"
     env = _env(tmp_path, MQLAB_STATE_DIR=str(absent))
