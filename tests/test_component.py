@@ -191,50 +191,54 @@ def _build(tools: FakeTools, pin: RuntimePin | None = PIN) -> component.Artifact
 # --- the component tree ---------------------------------------------------------------
 
 
-def test_known_components_lists_only_uv_projects(lab):
+def test_known_components_lists_only_uv_projects(lab: Path) -> None:
     (lab / "components" / "notaproject").mkdir()
     assert component.known_components() == ["demo"]
 
 
-def test_known_components_without_a_components_dir(tmp_path, monkeypatch):
+def test_known_components_without_a_components_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(component, "components_dir", lambda: tmp_path / "nope")
     assert component.known_components() == []
 
 
-def test_unknown_component_lists_the_known_ones(lab):
+def test_unknown_component_lists_the_known_ones(lab: Path) -> None:
     with pytest.raises(ComponentError, match=r"unknown component 'x' \(known: demo\)"):
         component.component_dir("x")
 
 
-def test_unknown_component_when_there_are_none(tmp_path, monkeypatch):
+def test_unknown_component_when_there_are_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(component, "components_dir", lambda: tmp_path / "nope")
     with pytest.raises(ComponentError, match="none yet"):
         component.component_dir("x")
 
 
-def test_version_reads_pyproject(lab):
+def test_version_reads_pyproject(lab: Path) -> None:
     assert component.version("demo") == "0.1.0"
 
 
-def test_version_missing(lab):
+def test_version_missing(lab: Path) -> None:
     (lab / "components/demo/pyproject.toml").write_text("[project]\nname = 'demo'\n")
     with pytest.raises(ComponentError, match=r"no \[project\].version"):
         component.version("demo")
 
 
-def test_tree_hash_requires_a_commit(lab, tools):
+def test_tree_hash_requires_a_commit(lab: Path, tools: FakeTools) -> None:
     tools.fail["git rev-parse"] = 128
     with pytest.raises(ComponentError, match="components/demo is not committed at HEAD"):
         component.tree_hash("demo", tools)
 
 
-def test_dirty_paths_git_failure(lab, tools):
+def test_dirty_paths_git_failure(lab: Path, tools: FakeTools) -> None:
     tools.fail["git status"] = 1
     with pytest.raises(ComponentError, match="git status failed"):
         component.dirty_paths("demo", tools)
 
 
-def test_build_refuses_dirty_component(lab, tools):  # Review Focus 4
+def test_build_refuses_dirty_component(lab: Path, tools: FakeTools) -> None:  # Review Focus 4
     tools.dirty = ["components/demo/src/x.py"]
     with pytest.raises(ComponentError) as exc:
         _build(tools)
@@ -246,7 +250,7 @@ def test_build_refuses_dirty_component(lab, tools):  # Review Focus 4
 # --- the build --------------------------------------------------------------------------
 
 
-def test_build_runs_the_gate_in_order_and_stages_everything(lab, tools):
+def test_build_runs_the_gate_in_order_and_stages_everything(lab: Path, tools: FakeTools) -> None:
     art = _build(tools)
     venv = str(lab / "build/work/components/demo/venv")
     interp = str(tools.interpreter)
@@ -293,14 +297,14 @@ def test_build_runs_the_gate_in_order_and_stages_everything(lab, tools):
     assert component.current("demo") == art
 
 
-def test_build_without_sdist_group_units_or_deps(lab, tools):
+def test_build_without_sdist_group_units_or_deps(lab: Path, tools: FakeTools) -> None:
     comp = lab / "components" / "demo"
     (comp / "pyproject.toml").write_text("[project]\nname = 'demo'\nversion = '0.2.0'\n")
     (comp / "systemd" / "demo.service").unlink()
     (comp / "systemd").rmdir()
     orig = tools.run
 
-    def no_deps(command, on_line):
+    def no_deps(command: Command, on_line: Callable[[str], None]) -> int:
         rc = orig(command, on_line)
         if command.argv[:2] == ["uv", "export"]:
             Path(command.argv[command.argv.index("-o") + 1]).write_text("# no deps\n")
@@ -317,7 +321,7 @@ def test_build_without_sdist_group_units_or_deps(lab, tools):
     assert not any("--only-group" in a for a in tools.argvs())
 
 
-def test_build_rebuild_replaces_an_existing_artifact(lab, tools):
+def test_build_rebuild_replaces_an_existing_artifact(lab: Path, tools: FakeTools) -> None:
     first = _build(tools)
     (first.path / "stale-marker").write_text("")
     second = _build(tools)
@@ -325,7 +329,9 @@ def test_build_rebuild_replaces_an_existing_artifact(lab, tools):
     assert not (second.path / "stale-marker").exists()
 
 
-def test_build_uses_the_catalog_pin_by_default(lab, tools, monkeypatch):
+def test_build_uses_the_catalog_pin_by_default(
+    lab: Path, tools: FakeTools, monkeypatch: pytest.MonkeyPatch
+) -> None:
     class Catalog:
         runtime = PIN
 
@@ -333,7 +339,7 @@ def test_build_uses_the_catalog_pin_by_default(lab, tools, monkeypatch):
     assert _build(tools, pin=None).build["runtime"] == PIN.token
 
 
-def test_build_records_an_empty_commit_when_head_is_unreadable(lab, tools):
+def test_build_records_an_empty_commit_when_head_is_unreadable(lab: Path, tools: FakeTools) -> None:
     tools.head = []
     assert _build(tools).build["commit"] == ""
 
@@ -349,7 +355,9 @@ def test_build_records_an_empty_commit_when_head_is_unreadable(lab, tools):
         ("uv export sdist", "uv export of the sdist-build group failed"),
     ],
 )
-def test_build_stops_at_a_failing_step(lab, tools, step, message):
+def test_build_stops_at_a_failing_step(
+    lab: Path, tools: FakeTools, step: str, message: str
+) -> None:
     tools.fail[step] = 1
     with pytest.raises(ComponentError, match=message):
         _build(tools)
@@ -357,42 +365,42 @@ def test_build_stops_at_a_failing_step(lab, tools, step, message):
     assert component.current("demo") is None
 
 
-def test_build_refuses_a_test_venv_from_another_interpreter(lab, tools):
+def test_build_refuses_a_test_venv_from_another_interpreter(lab: Path, tools: FakeTools) -> None:
     tools.venv_home = Path("/usr/bin")
     with pytest.raises(ComponentError, match="was made from /usr/bin, not the pinned runtime"):
         _build(tools)
     assert not any(a[:2] == ["uv", "run"] for a in tools.argvs())  # never ran the tests
 
 
-def test_build_refuses_a_test_venv_of_another_minor(lab, tools):
+def test_build_refuses_a_test_venv_of_another_minor(lab: Path, tools: FakeTools) -> None:
     tools.venv_version = "3.12"
     with pytest.raises(ComponentError, match="reports Python 3.12, not 3.14"):
         _build(tools)
 
 
-def test_build_refuses_a_venv_swapped_during_the_tests(lab, tools):
+def test_build_refuses_a_venv_swapped_during_the_tests(lab: Path, tools: FakeTools) -> None:
     tools.swap_home_on_test = Path("/usr/local/bin")
     with pytest.raises(ComponentError, match="was made from /usr/local/bin"):
         _build(tools)
 
 
-def test_assert_pinned_venv_without_pyvenv_cfg(tmp_path):
+def test_assert_pinned_venv_without_pyvenv_cfg(tmp_path: Path) -> None:
     with pytest.raises(ComponentError, match="has no pyvenv.cfg"):
         component._assert_pinned_venv(tmp_path, tmp_path / "python3.14", PIN)
 
 
-def test_assert_pinned_venv_without_home(tmp_path):
+def test_assert_pinned_venv_without_home(tmp_path: Path) -> None:
     (tmp_path / "pyvenv.cfg").write_text("\nversion_info = 3.14\n")
     with pytest.raises(ComponentError, match="was made from nothing"):
         component._assert_pinned_venv(tmp_path, tmp_path / "bin" / "python3.14", PIN)
 
 
-def test_assert_pinned_venv_accepts_cpython_version_key(tmp_path):
+def test_assert_pinned_venv_accepts_cpython_version_key(tmp_path: Path) -> None:
     (tmp_path / "pyvenv.cfg").write_text(f"home = {tmp_path / 'bin'}\nversion = 3.14.8\n")
     component._assert_pinned_venv(tmp_path, tmp_path / "bin" / "python3.14", PIN)
 
 
-def test_assert_pinned_venv_with_no_version(tmp_path):
+def test_assert_pinned_venv_with_no_version(tmp_path: Path) -> None:
     (tmp_path / "pyvenv.cfg").write_text(f"home = {tmp_path / 'bin'}\n")
     with pytest.raises(ComponentError, match=r"reports Python \?, not 3.14"):
         component._assert_pinned_venv(tmp_path, tmp_path / "bin" / "python3.14", PIN)
@@ -419,11 +427,11 @@ def test_assert_pinned_venv_with_no_version(tmp_path):
         ("ibmmq-2.1.1-cp39-abi3-macosx_11_0_arm64.whl", False),
     ],
 )
-def test_wheel_installable(filename, ok):
+def test_wheel_installable(filename: str, ok: bool) -> None:
     assert component.wheel_installable(filename) is ok
 
 
-def test_wanted_reads_pins_and_skips_the_rest(tmp_path):
+def test_wanted_reads_pins_and_skips_the_rest(tmp_path: Path) -> None:
     req = tmp_path / "r.txt"
     req.write_text("# c\nFoo_Bar==1.0 \\\n    --hash=sha256:x\n    # via y\n")
     assert component._wanted(req, tmp_path / "absent.txt") == {"foo-bar"}
@@ -435,13 +443,13 @@ def _lock(tmp_path: Path, text: str) -> Path:
     return path
 
 
-def test_stage_deps_exported_but_not_locked(tmp_path):
+def test_stage_deps_exported_but_not_locked(tmp_path: Path) -> None:
     lock = _lock(tmp_path, "version = 1\n[[package]]\nname = 'demo'\nversion = '0'\n")
     with pytest.raises(ComponentError, match="exported but not locked: ibmmq"):
         component.stage_deps(lock, {"ibmmq"}, tmp_path / "deps", fetch)
 
 
-def test_stage_deps_no_installable_artifact(tmp_path):
+def test_stage_deps_no_installable_artifact(tmp_path: Path) -> None:
     lock = _lock(
         tmp_path,
         "version = 1\n[[package]]\nname = 'x'\nversion = '1'\n"
@@ -451,7 +459,7 @@ def test_stage_deps_no_installable_artifact(tmp_path):
         component.stage_deps(lock, {"x"}, tmp_path / "deps", fetch)
 
 
-def test_stage_deps_hash_mismatch_deletes_the_file(tmp_path):
+def test_stage_deps_hash_mismatch_deletes_the_file(tmp_path: Path) -> None:
     lock = _lock(
         tmp_path,
         "version = 1\n[[package]]\nname = 'ibmmq'\nversion = '2.1.1'\n"
@@ -462,7 +470,7 @@ def test_stage_deps_hash_mismatch_deletes_the_file(tmp_path):
     assert not (tmp_path / "deps" / "ibmmq-2.1.1.tar.gz").exists()
 
 
-def test_stage_deps_refuses_a_non_sha256_hash(tmp_path):
+def test_stage_deps_refuses_a_non_sha256_hash(tmp_path: Path) -> None:
     digest = _sha(IBMMQ_SDIST)
     lock = _lock(
         tmp_path,
@@ -476,27 +484,27 @@ def test_stage_deps_refuses_a_non_sha256_hash(tmp_path):
 # --- artifacts and reuse --------------------------------------------------------------------
 
 
-def test_find_artifact_none_built(lab):
+def test_find_artifact_none_built(lab: Path) -> None:
     assert component.find_artifact("demo", TREE) is None
 
 
-def test_find_artifact_skips_an_incomplete_dir(lab, tools):
+def test_find_artifact_skips_an_incomplete_dir(lab: Path, tools: FakeTools) -> None:
     art = _build(tools)
     (art.path.with_name(f"0.0.9+{TREE}")).mkdir()  # no BUILD.json: not an artifact
     assert component.find_artifact("demo", TREE) == art
     assert component.find_artifact("demo", "b" * 40) is None
 
 
-def test_find_artifact_only_incomplete(lab):
+def test_find_artifact_only_incomplete(lab: Path) -> None:
     (lab / "build/cache/components/demo" / f"0.1.0+{TREE}").mkdir(parents=True)
     assert component.find_artifact("demo", TREE) is None
 
 
-def test_current_none(lab):
+def test_current_none(lab: Path) -> None:
     assert component.current("demo") is None
 
 
-def test_ensure_built_reuses_a_matching_tree(lab, tools):
+def test_ensure_built_reuses_a_matching_tree(lab: Path, tools: FakeTools) -> None:
     art = _build(tools)
     (lab / "build/cache/components/demo/CURRENT").write_text("elsewhere\n")
     tools.recorded.clear()
@@ -507,7 +515,7 @@ def test_ensure_built_reuses_a_matching_tree(lab, tools):
     assert lines == [f"demo: reusing {art.path}"]
 
 
-def test_ensure_built_builds_when_missing(lab, tools):
+def test_ensure_built_builds_when_missing(lab: Path, tools: FakeTools) -> None:
     art = component.ensure_built(
         "demo", runner=tools, on_line=lambda _l: None, pin=PIN, fetch=fetch
     )
@@ -515,7 +523,7 @@ def test_ensure_built_builds_when_missing(lab, tools):
     assert ["uv", "lock", "--check"] in tools.argvs()
 
 
-def test_ensure_built_refuses_dirty(lab, tools):
+def test_ensure_built_refuses_dirty(lab: Path, tools: FakeTools) -> None:
     tools.dirty = ["components/demo/pyproject.toml"]
     with pytest.raises(ComponentError, match="uncommitted changes"):
         component.ensure_built("demo", runner=tools, on_line=lambda _l: None, pin=PIN)
@@ -525,7 +533,7 @@ def test_ensure_built_refuses_dirty(lab, tools):
 
 
 @pytest.fixture
-def tarballs(lab, monkeypatch):
+def tarballs(lab: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """runtime.ensure_tarball recorded, the tarball cache under the lab's build/cache."""
     ensured: list[str] = []
     monkeypatch.setattr(
@@ -540,7 +548,9 @@ def _vars(path: Path) -> dict:
     return data
 
 
-def test_install_vars_for_a_bake_name_the_verified_tarball(lab, tools, tarballs):
+def test_install_vars_for_a_bake_name_the_verified_tarball(
+    lab: Path, tools: FakeTools, tarballs: list[str]
+) -> None:
     art = _build(tools)
     path = component.install_vars([art], "aarch64", pin=PIN)
     assert path == lab / "build/work/components/install-vars.json"
@@ -562,7 +572,9 @@ def test_install_vars_for_a_bake_name_the_verified_tarball(lab, tools, tarballs)
     }
 
 
-def test_install_vars_without_an_arch_offer_no_tarball(lab, tools, tarballs, monkeypatch):
+def test_install_vars_without_an_arch_offer_no_tarball(
+    lab: Path, tools: FakeTools, tarballs: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     # `mqlab component install` never swaps the interpreter: no tarball is ensured.
     monkeypatch.setattr(component, "load_catalog", lambda: SimpleNamespace(runtime=PIN))
     art = _build(tools)
@@ -572,14 +584,14 @@ def test_install_vars_without_an_arch_offer_no_tarball(lab, tools, tarballs, mon
     assert data["runtime_python"]["token"] == PIN.token
 
 
-def test_resolve_artifact_defaults_to_heads(lab, tools):
+def test_resolve_artifact_defaults_to_heads(lab: Path, tools: FakeTools) -> None:
     art = component.resolve_artifact(
         "demo", None, runner=tools, on_line=lambda _l: None, pin=PIN, fetch=fetch
     )
     assert art.tree == TREE
 
 
-def test_resolve_artifact_by_version_or_dir_name(lab, tools):
+def test_resolve_artifact_by_version_or_dir_name(lab: Path, tools: FakeTools) -> None:
     art = _build(tools)
     tools.recorded.clear()
     for wanted in ("0.1.0", f"0.1.0+{TREE}"):
@@ -588,18 +600,18 @@ def test_resolve_artifact_by_version_or_dir_name(lab, tools):
     assert tools.recorded == []  # an explicit version is never built, nor checked for dirt
 
 
-def test_resolve_artifact_unknown_version(lab, tools):
+def test_resolve_artifact_unknown_version(lab: Path, tools: FakeTools) -> None:
     _build(tools)
     with pytest.raises(ComponentError, match=rf"--version 9.9 is not a staged .*0.1.0\+{TREE}"):
         component.resolve_artifact("demo", "9.9", runner=tools, on_line=print)
 
 
-def test_resolve_artifact_nothing_staged(lab, tools):
+def test_resolve_artifact_nothing_staged(lab: Path, tools: FakeTools) -> None:
     with pytest.raises(ComponentError, match=r"staged: none"):
         component.resolve_artifact("demo", "0.1.0", runner=tools, on_line=print)
 
 
-def test_resolve_artifact_ambiguous_version(lab, tools):
+def test_resolve_artifact_ambiguous_version(lab: Path, tools: FakeTools) -> None:
     _build(tools)
     tools.tree = "b" * 40
     _build(tools)
@@ -607,12 +619,14 @@ def test_resolve_artifact_ambiguous_version(lab, tools):
         component.resolve_artifact("demo", "0.1.0", runner=tools, on_line=print)
 
 
-def test_resolve_artifact_unknown_component(lab, tools):
+def test_resolve_artifact_unknown_component(lab: Path, tools: FakeTools) -> None:
     with pytest.raises(ComponentError, match="unknown component 'x'"):
         component.resolve_artifact("x", "0.1.0", runner=tools, on_line=print)
 
 
-def test_install_runs_the_component_install_play(lab, tools, tarballs):
+def test_install_runs_the_component_install_play(
+    lab: Path, tools: FakeTools, tarballs: list[str]
+) -> None:
     lines: list[str] = []
     art = component.install(
         "demo", ["app-client", "svc-sim"], runner=tools, on_line=lines.append, pin=PIN,
@@ -644,7 +658,7 @@ def test_install_runs_the_component_install_play(lab, tools, tarballs):
     assert f"installing demo {art.path.name} on app-client, svc-sim" in lines
 
 
-def test_install_play_failure_raises(lab, tools, tarballs):
+def test_install_play_failure_raises(lab: Path, tools: FakeTools, tarballs: list[str]) -> None:
     tools.fail["ansible-playbook component-install.yml"] = 2
     with pytest.raises(ComponentError, match="component-install.yml exited 2 installing demo"):
         component.install(
@@ -652,7 +666,7 @@ def test_install_play_failure_raises(lab, tools, tarballs):
         )
 
 
-def test_install_not_built_and_dirty_names_commit_then_build(lab, tools):
+def test_install_not_built_and_dirty_names_commit_then_build(lab: Path, tools: FakeTools) -> None:
     tools.dirty = ["components/demo/src/x.py"]
     with pytest.raises(ComponentError) as exc:
         component.install("demo", ["a1"], runner=tools, on_line=lambda _l: None, pin=PIN)
@@ -674,7 +688,7 @@ def _installed(tree: str) -> str:
     return base64.b64encode(json.dumps(doc).encode()).decode()
 
 
-def test_read_installed_parses_each_host(lab, tools):
+def test_read_installed_parses_each_host(lab: Path, tools: FakeTools) -> None:
     tools.ansible_out = _ansible_json(
         {
             "a1": {"content": _installed(TREE)},
@@ -692,18 +706,20 @@ def test_read_installed_parses_each_host(lab, tools):
     assert cmd.cwd == lab / "ansible"
 
 
-def test_read_installed_without_json(lab, tools):
+def test_read_installed_without_json(lab: Path, tools: FakeTools) -> None:
     tools.ansible_out = ["ERROR! no inventory"]
     with pytest.raises(ComponentError, match="ansible returned no JSON"):
         component.read_installed("demo", ["a1"], tools)
 
 
-def test_read_installed_with_no_plays(lab, tools):
+def test_read_installed_with_no_plays(lab: Path, tools: FakeTools) -> None:
     tools.ansible_out = ["{}"]
     assert component.read_installed("demo", ["a1"], tools) == {"a1": "no result"}
 
 
-def test_read_installed_ignores_the_timing_callbacks_around_the_json(lab, tools):
+def test_read_installed_ignores_the_timing_callbacks_around_the_json(
+    lab: Path, tools: FakeTools
+) -> None:
     """#1374 (V1 #1357 check 2): the repo's ansible.cfg timing callbacks print a timestamp
     BEFORE the json document and a TASKS/PLAYBOOK RECAP AFTER it; json.loads crashed on
     the trailing text ('Extra data'). Shape captured from a real run on 2026-10-06."""
@@ -725,26 +741,28 @@ def test_read_installed_ignores_the_timing_callbacks_around_the_json(lab, tools)
 
 
 @pytest.mark.parametrize("out", [["{ not json at all"], ["[1, 2]"]])
-def test_read_installed_undecodable_json_is_a_component_error(lab, tools, out):
+def test_read_installed_undecodable_json_is_a_component_error(
+    lab: Path, tools: FakeTools, out: list[str]
+) -> None:
     tools.ansible_out = out
     with pytest.raises(ComponentError, match="ansible"):
         component.read_installed("demo", ["a1"], tools)
 
 
-def test_render_status_not_built(lab, tools):
+def test_render_status_not_built(lab: Path, tools: FakeTools) -> None:
     assert component.render_status(["demo"], tools).splitlines()[1] == (
         f"demo  (not built)  -  -  {TREE[:12]}"
     )
 
 
-def test_render_status_up_to_date_and_stale(lab, tools):
+def test_render_status_up_to_date_and_stale(lab: Path, tools: FakeTools) -> None:
     _build(tools)
     assert "up to date" in component.render_status(["demo"], tools)
     tools.tree = "b" * 40
     assert f"STALE (HEAD {'b' * 12})" in component.render_status(["demo"], tools)
 
 
-def test_render_status_with_hosts(lab, tools):
+def test_render_status_with_hosts(lab: Path, tools: FakeTools) -> None:
     _build(tools)
     tools.ansible_out = _ansible_json(
         {

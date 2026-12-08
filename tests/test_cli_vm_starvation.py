@@ -12,6 +12,8 @@ import io
 import json
 import pathlib
 import re
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from rich.console import Console
@@ -21,6 +23,12 @@ from mqlab import cli
 from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from tests.fakes import RecordingRunner, ScriptedResult
+
+if TYPE_CHECKING:
+    import pytest
+    from click.testing import Result
+
+    from mqlab.runner import Command, CommandRunner
 
 _PLAYBOOK = pathlib.Path("ansible/host-starvation.yml")
 
@@ -40,7 +48,7 @@ class _NoPause:
         return None
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -49,24 +57,24 @@ def _deps(runner):
     )
 
 
-def _seed(monkeypatch, tmp_path):
+def _seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(_TOPO)
 
 
-def _probe(states):
+def _probe(states: dict[str, str]) -> ScriptedResult:
     lines = [" Id   Name        State", "----"]
     lines += [f" -    lab_{g}    {st}" for g, st in states.items()]
     return ScriptedResult(lines)
 
 
-def _invoke(monkeypatch, runner, *args):
+def _invoke(monkeypatch: pytest.MonkeyPatch, runner: CommandRunner, *args: str) -> Result:
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
     return CliRunner().invoke(cli.app, ["vm", "starvation", *args])
 
 
-def _extra_vars(command) -> dict[str, str]:
+def _extra_vars(command: Command) -> dict[str, str]:
     argv = command.argv
     assert argv[:2] == ["ansible-playbook", "host-starvation.yml"]
     assert argv[2] == "-e"
@@ -76,7 +84,9 @@ def _extra_vars(command) -> dict[str, str]:
 # --- CLI wiring ------------------------------------------------------------------------
 
 
-def test_checks_only_the_running_guests_over_the_whole_boot(monkeypatch, tmp_path):
+def test_checks_only_the_running_guests_over_the_whole_boot(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     states = {"nha-a1": "running", "nha-a2": "shut off", "obs": "running"}
     runner = RecordingRunner(results=[_probe(states), ScriptedResult([])])
@@ -88,7 +98,9 @@ def test_checks_only_the_running_guests_over_the_whole_boot(monkeypatch, tmp_pat
     assert (tmp_path / "build" / "work" / "inventory.ini").exists()
 
 
-def test_a_spaced_since_reaches_the_playbook_whole(monkeypatch, tmp_path):
+def test_a_spaced_since_reaches_the_playbook_whole(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # key=value extra vars split on spaces; the JSON form must carry '10 min ago' intact.
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[_probe({"obs": "running"}), ScriptedResult([])])
@@ -97,14 +109,18 @@ def test_a_spaced_since_reaches_the_playbook_whole(monkeypatch, tmp_path):
     assert _extra_vars(runner.recorded[-1])["starvation_since"] == "10 min ago"
 
 
-def test_starvation_found_fails_the_verb_with_the_playbook_exit_code(monkeypatch, tmp_path):
+def test_starvation_found_fails_the_verb_with_the_playbook_exit_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[_probe({"obs": "running"}), ScriptedResult([], 2)])
     result = _invoke(monkeypatch, runner)
     assert result.exit_code == 2
 
 
-def test_no_running_guest_exits_3_without_running_the_playbook(monkeypatch, tmp_path):
+def test_no_running_guest_exits_3_without_running_the_playbook(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[_probe({"nha-a1": "shut off"})])
     result = _invoke(monkeypatch, runner)
@@ -115,11 +131,12 @@ def test_no_running_guest_exits_3_without_running_the_playbook(monkeypatch, tmp_
 # --- the playbook's contract -------------------------------------------------------------
 
 
-def _plays():
-    return yaml.safe_load(_PLAYBOOK.read_text())
+def _plays() -> list[Any]:
+    plays: list[Any] = yaml.safe_load(_PLAYBOOK.read_text())
+    return plays
 
 
-def test_playbook_requires_its_inputs():
+def test_playbook_requires_its_inputs() -> None:
     guard, _read, _report = _plays()
     assert guard["hosts"] == "localhost"
     that = guard["tasks"][0]["ansible.builtin.assert"]["that"]
@@ -127,7 +144,7 @@ def test_playbook_requires_its_inputs():
     assert any("starvation_since" in cond for cond in that)
 
 
-def test_playbook_is_read_only():
+def test_playbook_is_read_only() -> None:
     # Every task on a guest only reads (journalctl) or computes; nothing changes a guest.
     _guard, read, _report = _plays()
     modules = {key for task in read["tasks"] for key in task if key.startswith("ansible.")}
@@ -164,7 +181,7 @@ _NOISE = [
 ]
 
 
-def test_signatures_match_the_incident_lines_once_each():
+def test_signatures_match_the_incident_lines_once_each() -> None:
     lockup, stall = _search_patterns()
     assert re.search(lockup, _LOCKUP)
     assert not re.search(lockup, _STALL)
@@ -176,7 +193,7 @@ def test_signatures_match_the_incident_lines_once_each():
         assert not re.search(stall, line)
 
 
-def test_report_fails_loud_on_starved_or_unread_guests_and_names_the_cause():
+def test_report_fails_loud_on_starved_or_unread_guests_and_names_the_cause() -> None:
     _guard, _read, report = _plays()
     check = report["tasks"][-1]["ansible.builtin.assert"]
     assert check["that"] == ["_starved | length == 0", "_unread | length == 0"]

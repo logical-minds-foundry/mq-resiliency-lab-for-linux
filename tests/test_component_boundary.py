@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import tomllib
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -62,30 +63,30 @@ def _violations_component_imports_mqlab(components: Path) -> list[str]:
 # --- the invariants, on the real tree -------------------------------------------------
 
 
-def test_mqlab_never_imports_a_component():
+def test_mqlab_never_imports_a_component() -> None:
     assert _violations_mqlab_imports_component(ROOT / "src" / "mqlab", components_dir()) == {}
 
 
-def test_components_never_import_mqlab():
+def test_components_never_import_mqlab() -> None:
     assert _violations_component_imports_mqlab(components_dir()) == []
 
 
-def test_mqlab_wheel_packages_only_src_mqlab():
+def test_mqlab_wheel_packages_only_src_mqlab() -> None:
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert cfg["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["src/mqlab"]
 
 
-def test_root_ruff_excludes_components():
+def test_root_ruff_excludes_components() -> None:
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert "components" in cfg["tool"]["ruff"]["extend-exclude"]
 
 
-def test_ansible_lint_excludes_components():
+def test_ansible_lint_excludes_components() -> None:
     cfg = yaml.safe_load((ROOT / ".ansible-lint.yml").read_text())
     assert "components/" in cfg["exclude_paths"]
 
 
-def test_root_pytest_and_coverage_never_reach_components():
+def test_root_pytest_and_coverage_never_reach_components() -> None:
     """vrg-validate's pytest runs testpaths with --cov=src: components stay outside both."""
     cfg = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert cfg["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
@@ -114,7 +115,7 @@ def fake_tree(tmp_path: Path) -> tuple[Path, Path]:
         "from demopkg.sub import y",
     ],
 )
-def test_guard_catches_mqlab_importing_a_component(fake_tree, line):
+def test_guard_catches_mqlab_importing_a_component(fake_tree: tuple[Path, Path], line: str) -> None:
     mqlab_src, components = fake_tree
     (mqlab_src / "cli.py").write_text(f"{line}\n")
     assert _violations_mqlab_imports_component(mqlab_src, components) == {
@@ -125,20 +126,20 @@ def test_guard_catches_mqlab_importing_a_component(fake_tree, line):
 @pytest.mark.parametrize(
     "line", ["import mqlab", "from mqlab import paths", "from mqlab.dr import x"]
 )
-def test_guard_catches_a_component_importing_mqlab(fake_tree, line):
+def test_guard_catches_a_component_importing_mqlab(fake_tree: tuple[Path, Path], line: str) -> None:
     _mqlab_src, components = fake_tree
     bad = components / "demo" / "src" / "demopkg" / "mod.py"
     bad.write_text(f"{line}\n")
     assert _violations_component_imports_mqlab(components) == [str(bad)]
 
 
-def test_guard_ignores_relative_imports(fake_tree):
+def test_guard_ignores_relative_imports(fake_tree: tuple[Path, Path]) -> None:
     _mqlab_src, components = fake_tree
     (components / "demo" / "src" / "demopkg" / "mod.py").write_text("from . import mqlab\n")
     assert _violations_component_imports_mqlab(components) == []
 
 
-def test_component_without_src_contributes_no_packages(tmp_path):
+def test_component_without_src_contributes_no_packages(tmp_path: Path) -> None:
     (tmp_path / "bare").mkdir()
     (tmp_path / "bare" / "pyproject.toml").write_text("")
     assert _component_packages(tmp_path) == set()

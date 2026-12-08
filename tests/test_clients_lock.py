@@ -19,7 +19,7 @@ def _packages() -> dict[str, dict]:
     return {p["name"]: p for p in tomllib.loads(LOCK.read_text())["package"]}
 
 
-def test_clients_lock_pins_ibmmq_wheel_and_sdist_without_otel():
+def test_clients_lock_pins_ibmmq_wheel_and_sdist_without_otel() -> None:
     pkgs = _packages()
     # The retired binding's absence from this lock is enforced by the repo-wide guard,
     # which scans every tracked file, uv.lock included (spec §4.5).
