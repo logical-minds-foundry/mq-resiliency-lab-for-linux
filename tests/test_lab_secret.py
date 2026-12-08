@@ -148,7 +148,9 @@ def sandbox(tmp_path: Path) -> Sandbox:
         ["mqweb_aes_passphrase", "extra"],
     ],
 )
-def test_option_like_or_wrong_arity_prints_usage_and_writes_nothing(sandbox, args):
+def test_option_like_or_wrong_arity_prints_usage_and_writes_nothing(
+    sandbox: Sandbox, args: list[str]
+) -> None:
     result = sandbox.run(*args)
     assert result.returncode == 2
     assert "usage: lab-secret.sh <name>" in result.stderr
@@ -171,7 +173,9 @@ def test_option_like_or_wrong_arity_prints_usage_and_writes_nothing(sandbox, arg
         "",
     ],
 )
-def test_unregistered_or_malformed_name_fails_loudly_and_writes_nothing(sandbox, name):
+def test_unregistered_or_malformed_name_fails_loudly_and_writes_nothing(
+    sandbox: Sandbox, name: str
+) -> None:
     result = sandbox.run(name)
     assert result.returncode == 1
     assert result.stdout == ""
@@ -179,13 +183,13 @@ def test_unregistered_or_malformed_name_fails_loudly_and_writes_nothing(sandbox,
     assert sandbox.wrote_nothing()
 
 
-def test_unregistered_name_error_points_at_the_registry(sandbox):
+def test_unregistered_name_error_points_at_the_registry(sandbox: Sandbox) -> None:
     result = sandbox.run("mqweb_aes_pasphrase")
     assert "unknown secret name 'mqweb_aes_pasphrase'" in result.stderr
     assert "lab/secret-names" in result.stderr
 
 
-def test_missing_registry_fails_loudly_and_writes_nothing(sandbox):
+def test_missing_registry_fails_loudly_and_writes_nothing(sandbox: Sandbox) -> None:
     (sandbox.root / "lab" / "secret-names").unlink()
     result = sandbox.run("mqweb_aes_passphrase")
     assert result.returncode == 1
@@ -196,7 +200,7 @@ def test_missing_registry_fails_loudly_and_writes_nothing(sandbox):
 # --- registered names still work ----------------------------------------------------
 
 
-def test_every_registered_name_is_minted_once_and_reused(sandbox):
+def test_every_registered_name_is_minted_once_and_reused(sandbox: Sandbox) -> None:
     # The state bucket must already exist; lab-secret.sh never creates it (#1569).
     (sandbox.root / "build" / "state").mkdir(parents=True)
     for name in registry_names():
@@ -214,7 +218,7 @@ def test_every_registered_name_is_minted_once_and_reused(sandbox):
 # --- registry <-> callers coverage ---------------------------------------------------
 
 
-def test_registry_entries_are_well_formed_and_unique():
+def test_registry_entries_are_well_formed_and_unique() -> None:
     names = registry_names()
     assert names, "lab/secret-names registers no names"
     assert len(names) == len(set(names)), "duplicate entry in lab/secret-names"
@@ -263,7 +267,7 @@ def _scan_callers() -> CallerScan:
 
 
 @pytest.fixture
-def real_topology_root(monkeypatch, tmp_path: Path) -> Path:
+def real_topology_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     # The real committed topology, rendered into tmp (never the repo's build/).
     (tmp_path / "lab").mkdir()
     shutil.copy2(REPO / "lab" / "topology.yaml", tmp_path / "lab" / "topology.yaml")
@@ -271,7 +275,7 @@ def real_topology_root(monkeypatch, tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_caller_scan_finds_the_known_callers():
+def test_caller_scan_finds_the_known_callers() -> None:
     # Guards the scan itself: a regex that silently stopped matching would make the
     # coverage test below vacuous.
     scan = _scan_callers()
@@ -292,14 +296,14 @@ def test_caller_scan_finds_the_known_callers():
     }
 
 
-def test_every_mention_of_the_script_is_a_parsed_call_or_classified():
+def test_every_mention_of_the_script_is_a_parsed_call_or_classified() -> None:
     # Drift guard for the scan: a caller in a form the parser does not recognise
     # would otherwise escape the registry check. Teach _INVOCATION_RES the new form,
     # or list a non-calling mention in _NON_CALL_MENTIONS.
     assert _scan_callers().unclassified == []
 
 
-def test_every_literal_caller_name_is_registered():
+def test_every_literal_caller_name_is_registered() -> None:
     registered = set(registry_names())
     unregistered = {
         name: where for name, where in _scan_callers().literals.items() if name not in registered
@@ -310,7 +314,7 @@ def test_every_literal_caller_name_is_registered():
     )
 
 
-def test_every_stack_secret_is_registered(real_topology_root):
+def test_every_stack_secret_is_registered(real_topology_root: Path) -> None:
     # src/mqlab/cli.py sources each stack's `secrets:` through lab-secret.sh.
     registered = set(registry_names())
     stack_secrets = {s for stack in lab_stacks().values() for s in stack.secrets}
@@ -318,7 +322,7 @@ def test_every_stack_secret_is_registered(real_topology_root):
     assert stack_secrets <= registered, stack_secrets - registered
 
 
-def test_pki_family_matches_the_personal_pki_entities_exactly(real_topology_root):
+def test_pki_family_matches_the_personal_pki_entities_exactly(real_topology_root: Path) -> None:
     # lab-pki/entity.yml mints pki-keyrpwd-<cn|lower> for every *personal* entity
     # (trust_only entities have no keystore); mq-nativeha tls and pki-distribute
     # read it back by the same CN. Exact equality: a new/renamed stack or entity
@@ -329,7 +333,7 @@ def test_pki_family_matches_the_personal_pki_entities_exactly(real_topology_root
     assert registered == expected
 
 
-def test_every_fixed_registered_name_has_a_caller(real_topology_root):
+def test_every_fixed_registered_name_has_a_caller(real_topology_root: Path) -> None:
     # No dead registrations: each non-pki name is used by a scanned caller or a
     # stack's `secrets:` list.
     used = set(_scan_callers().literals)

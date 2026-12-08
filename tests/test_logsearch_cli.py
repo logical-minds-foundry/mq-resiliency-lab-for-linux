@@ -11,6 +11,7 @@ never fabricated here.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Never, Self
 
 import pytest
 from typer.testing import CliRunner
@@ -18,6 +19,11 @@ from typer.testing import CliRunner
 from mqlab import cli, logsearch
 from mqlab.orchestrator import CommandStep, StepFailedError
 from mqlab.runner import Command
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+    from urllib.request import Request
 
 runner = CliRunner()
 
@@ -195,11 +201,13 @@ def test_guest_staging_is_on_disk_not_tmp() -> None:
     assert logsearch.GUEST_STAGE_DIR == "/var/tmp/lab-staging"  # noqa: S108 - on-disk path
 
 
-def _staged_steps(monkeypatch, verb: str, cli_args: list[str]) -> list[list[str]]:
+def _staged_steps(
+    monkeypatch: pytest.MonkeyPatch, verb: str, cli_args: list[str]
+) -> list[list[str]]:
     """Run a transport verb with the I/O seams stubbed; return the step argvs in order."""
     executed: list[list[str]] = []
 
-    def fake_exec(v: str, steps) -> None:
+    def fake_exec(v: str, steps: list[CommandStep]) -> None:
         executed.extend(step.command.argv for step in steps)
 
     monkeypatch.setattr(logsearch, "_execute_steps", fake_exec)
@@ -208,7 +216,9 @@ def _staged_steps(monkeypatch, verb: str, cli_args: list[str]) -> list[list[str]
     return executed
 
 
-def test_snapshot_stages_on_disk_and_cleans_up(monkeypatch, tmp_path) -> None:
+def test_snapshot_stages_on_disk_and_cleans_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     monkeypatch.setattr(
         logsearch, "_put_json", lambda url, body=None: {"snapshot": {"state": "SUCCESS"}}
@@ -223,7 +233,9 @@ def test_snapshot_stages_on_disk_and_cleans_up(monkeypatch, tmp_path) -> None:
     assert f"czf {stage}/" in steps[1][-1]
 
 
-def test_restore_stages_on_disk_and_cleans_up(monkeypatch, tmp_path) -> None:
+def test_restore_stages_on_disk_and_cleans_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     store = logsearch._snapshot_state_dir()
     store.mkdir(parents=True, exist_ok=True)
@@ -250,8 +262,10 @@ def test_open_prints_dashboards_url() -> None:
 # --- status: command wiring with the HTTP layer monkeypatched ---
 
 
-def _health_get(status: str, *, read_only: bool = False, percent: str = "5"):
-    def fake_get(url: str):
+def _health_get(
+    status: str, *, read_only: bool = False, percent: str = "5"
+) -> Callable[[str], object]:
+    def fake_get(url: str) -> object:
         if "_cluster/health" in url:
             return {"status": status}
         if "_cat/allocation" in url:
@@ -272,7 +286,7 @@ def _health_get(status: str, *, read_only: bool = False, percent: str = "5"):
     return fake_get
 
 
-def test_status_green_reports_and_exits_zero(monkeypatch) -> None:
+def test_status_green_reports_and_exits_zero(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logsearch, "_get_json", _health_get("green"))
     result = runner.invoke(cli.app, ["logsearch", "status"])
     assert result.exit_code == 0, result.output
@@ -280,19 +294,19 @@ def test_status_green_reports_and_exits_zero(monkeypatch) -> None:
     assert "healthy" in result.output
 
 
-def test_status_yellow_exits_zero(monkeypatch) -> None:
+def test_status_yellow_exits_zero(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logsearch, "_get_json", _health_get("yellow"))
     result = runner.invoke(cli.app, ["logsearch", "status"])
     assert result.exit_code == 0, result.output
 
 
-def test_status_red_exits_nonzero(monkeypatch) -> None:
+def test_status_red_exits_nonzero(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logsearch, "_get_json", _health_get("red"))
     result = runner.invoke(cli.app, ["logsearch", "status"])
     assert result.exit_code != 0
 
 
-def test_status_loud_on_read_only_full(monkeypatch) -> None:
+def test_status_loud_on_read_only_full(monkeypatch: pytest.MonkeyPatch) -> None:
     # Full/read-only must be LOUD and fail — never a silent skip (plan Task 11 Step 3).
     monkeypatch.setattr(logsearch, "_get_json", _health_get("green", read_only=True, percent="98"))
     result = runner.invoke(cli.app, ["logsearch", "status"])
@@ -302,8 +316,8 @@ def test_status_loud_on_read_only_full(monkeypatch) -> None:
     assert "logs-a" in result.output
 
 
-def test_status_unreachable_is_loud_mqlab_scoped_error(monkeypatch) -> None:
-    def boom(url: str):
+def test_status_unreachable_is_loud_mqlab_scoped_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(url: str) -> Never:
         raise logsearch.LogsearchError(f"mqlab logsearch status: cannot reach OpenSearch at {url}")
 
     monkeypatch.setattr(logsearch, "_get_json", boom)
@@ -315,17 +329,19 @@ def test_status_unreachable_is_loud_mqlab_scoped_error(monkeypatch) -> None:
 # --- snapshot / restore: wiring exercised with HTTP + step execution stubbed ---
 
 
-def test_snapshot_triggers_api_then_fetches_to_state(monkeypatch, tmp_path) -> None:
+def test_snapshot_triggers_api_then_fetches_to_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     calls: dict[str, object] = {}
 
-    def fake_put(url: str, body: dict | None = None):
+    def fake_put(url: str, body: dict | None = None) -> dict[str, object]:
         calls["put"] = url
         return {"snapshot": {"snapshot": "snap-x", "state": "SUCCESS"}}
 
     executed: list[list[str]] = []
 
-    def fake_exec(verb: str, steps) -> None:
+    def fake_exec(verb: str, steps: list[CommandStep]) -> None:
         executed.extend(step.command.argv for step in steps)
 
     monkeypatch.setattr(logsearch, "_put_json", fake_put)
@@ -342,7 +358,9 @@ def test_snapshot_triggers_api_then_fetches_to_state(monkeypatch, tmp_path) -> N
     assert str(logsearch._snapshot_state_dir()) in flat
 
 
-def test_restore_uses_latest_when_no_snapshot_given(monkeypatch, tmp_path) -> None:
+def test_restore_uses_latest_when_no_snapshot_given(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     store = logsearch._snapshot_state_dir()
     store.mkdir(parents=True, exist_ok=True)
@@ -351,7 +369,7 @@ def test_restore_uses_latest_when_no_snapshot_given(monkeypatch, tmp_path) -> No
 
     posted: dict[str, object] = {}
 
-    def fake_post(url: str, body: dict | None = None):
+    def fake_post(url: str, body: dict | None = None) -> dict[str, object]:
         posted["url"] = url
         return {"accepted": True}
 
@@ -364,7 +382,9 @@ def test_restore_uses_latest_when_no_snapshot_given(monkeypatch, tmp_path) -> No
     assert "snap-20260806T120000Z/_restore" in str(posted["url"])
 
 
-def test_restore_no_snapshot_present_is_loud_not_silent(monkeypatch, tmp_path) -> None:
+def test_restore_no_snapshot_present_is_loud_not_silent(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     # no snapshot store on the host at all
     monkeypatch.setattr(logsearch, "_post_json", lambda url, body=None: {})
@@ -394,7 +414,7 @@ def test_disk_full_skips_unassigned_and_nonnumeric() -> None:
     assert logsearch.disk_full(rows) is False
 
 
-def test_status_loud_when_disk_near_full_but_writable(monkeypatch) -> None:
+def test_status_loud_when_disk_near_full_but_writable(monkeypatch: pytest.MonkeyPatch) -> None:
     # High disk but not yet read-only: warn loudly, but do not fail (still writable).
     monkeypatch.setattr(logsearch, "_get_json", _health_get("green", read_only=False, percent="95"))
     result = runner.invoke(cli.app, ["logsearch", "status"])
@@ -409,17 +429,17 @@ class _FakeResp:
     def __init__(self, raw: bytes) -> None:
         self._raw = raw
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *exc: object) -> None:
         return None
 
     def read(self) -> bytes:
         return self._raw
 
 
-def test_get_json_parses_body(monkeypatch) -> None:
+def test_get_json_parses_body(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         logsearch.urllib.request,
         "urlopen",
@@ -428,17 +448,17 @@ def test_get_json_parses_body(monkeypatch) -> None:
     assert logsearch._get_json("http://x/_cluster/health") == {"status": "green"}
 
 
-def test_request_empty_body_is_empty_dict(monkeypatch) -> None:
+def test_request_empty_body_is_empty_dict(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         logsearch.urllib.request, "urlopen", lambda req, timeout=None: _FakeResp(b"")
     )
     assert logsearch._post_json("http://x/_snapshot/logsearch-fs/s/_restore", {}) == {}
 
 
-def test_put_json_sends_body(monkeypatch) -> None:
+def test_put_json_sends_body(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, object] = {}
 
-    def fake_urlopen(req, timeout=None):
+    def fake_urlopen(req: Request, timeout: float | None = None) -> _FakeResp:
         seen["data"] = req.data
         seen["method"] = req.get_method()
         return _FakeResp(b'{"snapshot": {"state": "SUCCESS"}}')
@@ -452,8 +472,8 @@ def test_put_json_sends_body(monkeypatch) -> None:
     assert b"logs-*" in data
 
 
-def test_request_unreachable_raises_loud_mqlab_error(monkeypatch) -> None:
-    def boom(req, timeout=None):
+def test_request_unreachable_raises_loud_mqlab_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(req: Request, timeout: float | None = None) -> Never:
         raise logsearch.urllib.error.URLError("connection refused")
 
     monkeypatch.setattr(logsearch.urllib.request, "urlopen", boom)
@@ -465,12 +485,12 @@ def test_request_unreachable_raises_loud_mqlab_error(monkeypatch) -> None:
 # --- _execute_steps runs steps through the CommandRunner seam ---
 
 
-def test_execute_steps_runs_each_step(monkeypatch, tmp_path) -> None:
+def test_execute_steps_runs_each_step(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     ran: list[str] = []
 
     class _FakeRunner:
-        def run(self, command, on_line) -> int:
+        def run(self, command: Command, on_line: Callable[[str], None]) -> int:
             ran.append(command.display())
             on_line("ok")
             return 0
@@ -484,7 +504,9 @@ def test_execute_steps_runs_each_step(monkeypatch, tmp_path) -> None:
 # --- snapshot: failure branches ---
 
 
-def test_snapshot_api_failure_is_loud_no_fetch(monkeypatch, tmp_path) -> None:
+def test_snapshot_api_failure_is_loud_no_fetch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     monkeypatch.setattr(
         logsearch, "_put_json", lambda url, body=None: {"snapshot": {"state": "PARTIAL"}}
@@ -497,10 +519,10 @@ def test_snapshot_api_failure_is_loud_no_fetch(monkeypatch, tmp_path) -> None:
     assert fetched == []  # never fetched an inconsistent set
 
 
-def test_snapshot_unreachable_exits_two(monkeypatch, tmp_path) -> None:
+def test_snapshot_unreachable_exits_two(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
 
-    def boom(url, body=None):
+    def boom(url: str, body: dict[str, object] | None = None) -> Never:
         raise logsearch.LogsearchError("mqlab logsearch: cannot reach OpenSearch")
 
     monkeypatch.setattr(logsearch, "_put_json", boom)
@@ -509,13 +531,15 @@ def test_snapshot_unreachable_exits_two(monkeypatch, tmp_path) -> None:
     assert result.exit_code == 2
 
 
-def test_snapshot_transport_failure_is_loud(monkeypatch, tmp_path) -> None:
+def test_snapshot_transport_failure_is_loud(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     monkeypatch.setattr(
         logsearch, "_put_json", lambda url, body=None: {"snapshot": {"state": "SUCCESS"}}
     )
 
-    def fail(verb, steps):
+    def fail(verb: str, steps: list[CommandStep]) -> Never:
         raise StepFailedError("fetch", 4)
 
     monkeypatch.setattr(logsearch, "_execute_steps", fail)
@@ -527,7 +551,7 @@ def test_snapshot_transport_failure_is_loud(monkeypatch, tmp_path) -> None:
 # --- restore: explicit-name + failure branches ---
 
 
-def test_restore_explicit_snapshot(monkeypatch, tmp_path) -> None:
+def test_restore_explicit_snapshot(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     store = logsearch._snapshot_state_dir()
     store.mkdir(parents=True, exist_ok=True)
@@ -542,7 +566,9 @@ def test_restore_explicit_snapshot(monkeypatch, tmp_path) -> None:
     assert "snap-20260101T000000Z/_restore" in str(posted["url"])
 
 
-def test_restore_explicit_missing_artifact_is_loud(monkeypatch, tmp_path) -> None:
+def test_restore_explicit_missing_artifact_is_loud(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     store = logsearch._snapshot_state_dir()
     store.mkdir(parents=True, exist_ok=True)
@@ -554,14 +580,14 @@ def test_restore_explicit_missing_artifact_is_loud(monkeypatch, tmp_path) -> Non
     assert "no artifact" in result.output
 
 
-def test_restore_transport_failure_is_loud(monkeypatch, tmp_path) -> None:
+def test_restore_transport_failure_is_loud(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     store = logsearch._snapshot_state_dir()
     store.mkdir(parents=True, exist_ok=True)
     (store / "snap-20260101T000000Z.tar.gz").write_bytes(b"a")
     monkeypatch.setattr(logsearch, "_post_json", lambda url, body=None: {})
 
-    def fail(verb, steps):
+    def fail(verb: str, steps: list[CommandStep]) -> Never:
         raise StepFailedError("stage", 5)
 
     monkeypatch.setattr(logsearch, "_execute_steps", fail)
@@ -570,13 +596,13 @@ def test_restore_transport_failure_is_loud(monkeypatch, tmp_path) -> None:
     assert "staging snapshot" in result.output
 
 
-def test_restore_api_unreachable_exits_two(monkeypatch, tmp_path) -> None:
+def test_restore_api_unreachable_exits_two(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     store = logsearch._snapshot_state_dir()
     store.mkdir(parents=True, exist_ok=True)
     (store / "snap-20260101T000000Z.tar.gz").write_bytes(b"a")
 
-    def boom(url, body=None):
+    def boom(url: str, body: dict[str, object] | None = None) -> Never:
         raise logsearch.LogsearchError("mqlab logsearch: cannot reach OpenSearch")
 
     monkeypatch.setattr(logsearch, "_post_json", boom)

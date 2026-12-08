@@ -15,16 +15,21 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, Never
 
 import pytest
 
 from mqlab import buildenv
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import ModuleType
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _TOOL_PATH = REPO_ROOT / "tools" / "ibm_doc_cache.py"
 
 
-def _load():
+def _load() -> ModuleType:
     spec = importlib.util.spec_from_file_location("ibm_doc_cache", _TOOL_PATH)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
@@ -32,7 +37,7 @@ def _load():
     return module
 
 
-def _fake_git(common_dir: str):
+def _fake_git(common_dir: str) -> Callable[[list[str]], str]:
     def run(args: list[str]) -> str:
         assert args == ["git", "rev-parse", "--git-common-dir"]
         return common_dir
@@ -41,13 +46,15 @@ def _fake_git(common_dir: str):
 
 
 # --- cache location: the main checkout's shared cache bucket ---
-def test_importing_the_tool_touches_no_filesystem_or_git(monkeypatch):
+def test_importing_the_tool_touches_no_filesystem_or_git(monkeypatch: pytest.MonkeyPatch) -> None:
     # The cache root is resolved lazily (main), not at import time.
     monkeypatch.delenv("IBM_DOC_CACHE", raising=False)
     assert not hasattr(_load(), "_CACHE")
 
 
-def test_cache_root_is_the_main_checkouts_cache_bucket(monkeypatch, tmp_path):
+def test_cache_root_is_the_main_checkouts_cache_bucket(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.delenv("IBM_DOC_CACHE", raising=False)
     tool = _load()
     main_git = tmp_path / "main" / ".git"
@@ -56,7 +63,9 @@ def test_cache_root_is_the_main_checkouts_cache_bucket(monkeypatch, tmp_path):
     assert root == tmp_path / "main" / "build" / "cache" / "refs" / "ibm-docs"
 
 
-def test_cache_root_agrees_with_the_build_layout_authority(monkeypatch, tmp_path):
+def test_cache_root_agrees_with_the_build_layout_authority(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # The tool must not spell its own bucket path: it is exactly the authority's
     # cache bucket (what `mqlab build path cache` prints) plus refs/ibm-docs.
     monkeypatch.delenv("IBM_DOC_CACHE", raising=False)
@@ -67,7 +76,9 @@ def test_cache_root_agrees_with_the_build_layout_authority(monkeypatch, tmp_path
     assert tool._buildenv() is buildenv  # the same module, from this checkout's src/
 
 
-def test_cache_root_from_a_worktree_resolves_to_main(monkeypatch, tmp_path):
+def test_cache_root_from_a_worktree_resolves_to_main(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # From a worktree, git's common dir is main's .git: the cache lands in main's build/.
     monkeypatch.delenv("IBM_DOC_CACHE", raising=False)
     tool = _load()
@@ -79,7 +90,7 @@ def test_cache_root_from_a_worktree_resolves_to_main(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("module", ["buildenv", "paths"])
-def test_the_authority_the_tool_imports_stays_stdlib_only(module):
+def test_the_authority_the_tool_imports_stays_stdlib_only(module: str) -> None:
     # The tool runs under plain `python3` (no project venv) and imports mqlab.buildenv
     # (which imports mqlab.paths) from src/. A third-party import there would break it.
     tree = ast.parse((REPO_ROOT / "src" / "mqlab" / f"{module}.py").read_text())
@@ -100,22 +111,26 @@ def test_the_authority_the_tool_imports_stays_stdlib_only(module):
     assert {m for m in froms if m and m.startswith("mqlab")} <= {"mqlab.paths"}
 
 
-def test_cache_root_honours_the_env_override(monkeypatch, tmp_path):
+def test_cache_root_honours_the_env_override(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("IBM_DOC_CACHE", str(tmp_path / "elsewhere"))
     assert _load()._cache_root() == tmp_path / "elsewhere"
 
 
-def test_no_legacy_build_refs_path_is_spelled_in_the_tool():
+def test_no_legacy_build_refs_path_is_spelled_in_the_tool() -> None:
     source = _TOOL_PATH.read_text()
     assert '"build" / "refs"' not in source
     assert '"build"' not in source
 
 
-def test_main_reports_a_git_failure_cleanly(monkeypatch, capsys):
+def test_main_reports_a_git_failure_cleanly(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.delenv("IBM_DOC_CACHE", raising=False)
     tool = _load()
 
-    def boom(run=None):
+    def boom(run: Callable[[list[str]], str] | None = None) -> Never:
         raise buildenv.BuildEnvError("git failed (exit 128): git rev-parse --git-common-dir")
 
     monkeypatch.setattr(tool, "_cache_root", boom)
@@ -147,11 +162,11 @@ def test_main_reports_a_git_failure_cleanly(monkeypatch, capsys):
         ),
     ],
 )
-def test_coords(url, coords):
+def test_coords(url: str, coords: tuple[str, str, str]) -> None:
     assert _load()._coords(url) == coords
 
 
-def test_old_style_versions_of_one_page_get_distinct_dirs():
+def test_old_style_versions_of_one_page_get_distinct_dirs() -> None:
     # The original #1295 report: fetching the 10.0 copy overwrote the 9.4 copy.
     tool = _load()
     v94 = tool._coords("https://www.ibm.com/docs/SSYHRD_9.4.0/container/ctr_support_dev.html")
@@ -174,20 +189,22 @@ def test_old_style_versions_of_one_page_get_distinct_dirs():
         ("https://www.ibm.com/docs/en/ibm-mq/9.4.x?topic=..", "unsafe cache path segment"),
     ],
 )
-def test_coords_refuses_rather_than_guessing(url, reason):
+def test_coords_refuses_rather_than_guessing(url: str, reason: str) -> None:
     with pytest.raises(ValueError, match=reason.replace("?", r"\?")):
         _load()._coords(url)
 
 
 # --- fetch + list end to end, network faked, cache in a tmp dir ---
-def test_fetch_caches_under_product_version_slug_and_lists(monkeypatch, tmp_path, capsys):
+def test_fetch_caches_under_product_version_slug_and_lists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.setenv("IBM_DOC_CACHE", str(tmp_path / "cache"))
     tool = _load()
     shell = '{"oldUrl":"SSYHRD_10.0.0/container/ctr_support_dev.html","title":"Support"}'
     body = "<html><body><p>Hello</p><script>x()</script></body></html>"
     calls: list[str] = []
 
-    def fake_get(url):
+    def fake_get(url: str) -> str:
         calls.append(url)
         return shell if len(calls) == 1 else body
 
@@ -207,7 +224,9 @@ def test_fetch_caches_under_product_version_slug_and_lists(monkeypatch, tmp_path
     assert capsys.readouterr().out == f"SSYHRD/10.0.0/container-ctr_support_dev  <-  {url}\n"
 
 
-def test_fetch_rejects_a_bad_url_before_any_network_call(monkeypatch, tmp_path, capsys):
+def test_fetch_rejects_a_bad_url_before_any_network_call(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     monkeypatch.setenv("IBM_DOC_CACHE", str(tmp_path / "cache"))
     tool = _load()
     monkeypatch.setattr(tool, "_get", lambda url: pytest.fail("network called"))
