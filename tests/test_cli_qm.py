@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+from typing import TYPE_CHECKING
 
 import pytest
 from rich.console import Console
@@ -13,6 +14,11 @@ from mqlab.transcript import Transcript, transcript_path
 from mqlab.versions import OsRef
 from tests.fakes import RecordingRunner, ScriptedResult
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from mqlab.runner import CommandRunner
+
 _VIRSH = ["virsh", "-c", "qemu:///system"]
 
 
@@ -21,7 +27,7 @@ class _NoPause:
         return None
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -56,23 +62,25 @@ _TOPO = (
 _RUNNING = {"nha-ubuntu-a1": "running", "nha-ubuntu-a2": "running"}
 
 
-def _probe(states):
+def _probe(states: dict[str, str]) -> ScriptedResult:
     lines = [" Id   Name        State", "----"]
     lines += [f" -    lab_{g}    {st}" for g, st in states.items()]
     return ScriptedResult(lines)
 
 
-def _seed(monkeypatch, tmp_path, topo=_TOPO):
+def _seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, topo: str = _TOPO) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(topo)
 
 
-def _argvs(runner):
+def _argvs(runner: RecordingRunner) -> list[list[str]]:
     return [c.argv for c in runner.recorded]
 
 
-def test_qm_create_runs_playbook_with_qm_extra_vars(monkeypatch, tmp_path):
+def test_qm_create_runs_playbook_with_qm_extra_vars(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[_probe(_RUNNING), ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -106,7 +114,9 @@ def test_qm_create_runs_playbook_with_qm_extra_vars(monkeypatch, tmp_path):
     assert (tmp_path / "build" / "work" / "inventory.ini").exists()
 
 
-def test_qm_create_passes_svc_conn_from_the_shared_svc_block(monkeypatch, tmp_path):
+def test_qm_create_passes_svc_conn_from_the_shared_svc_block(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # Post-#446 the counterparty CONNAME is a property of the shared svc: block, not
     # the per-stack qm: block — it is threaded for every stack that has one.
     topo = _TOPO.replace(
@@ -121,7 +131,7 @@ def test_qm_create_passes_svc_conn_from_the_shared_svc_block(monkeypatch, tmp_pa
     assert "svc_conn=10.60.0.50" in runner.recorded[-1].argv
 
 
-def test_qm_create_members_down_exits_3(monkeypatch, tmp_path):
+def test_qm_create_members_down_exits_3(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     # nha-ubuntu-a2 not running
     runner = RecordingRunner(results=[_probe({"nha-ubuntu-a1": "running"})])
@@ -131,7 +141,9 @@ def test_qm_create_members_down_exits_3(monkeypatch, tmp_path):
     assert _argvs(runner) == [[*_VIRSH, "list", "--all"]]  # probe only, no playbook
 
 
-def test_qm_create_playbook_failure_propagates(monkeypatch, tmp_path):
+def test_qm_create_playbook_failure_propagates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[_probe(_RUNNING), ScriptedResult([], exit_code=2)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -139,7 +151,9 @@ def test_qm_create_playbook_failure_propagates(monkeypatch, tmp_path):
     assert result.exit_code == 2
 
 
-def test_qm_up_runs_the_cmd_on_first_cluster_node(monkeypatch, tmp_path):
+def test_qm_up_runs_the_cmd_on_first_cluster_node(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -156,7 +170,7 @@ def test_qm_up_runs_the_cmd_on_first_cluster_node(monkeypatch, tmp_path):
     ]
 
 
-def test_qm_down_runs_the_stop_cmd(monkeypatch, tmp_path):
+def test_qm_down_runs_the_stop_cmd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -165,7 +179,7 @@ def test_qm_down_runs_the_stop_cmd(monkeypatch, tmp_path):
     assert runner.recorded[-1].argv[-1] == "systemctl stop mqmonitor@NHAUAPP"
 
 
-def test_qm_status_runs_the_status_cmd(monkeypatch, tmp_path):
+def test_qm_status_runs_the_status_cmd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -174,7 +188,7 @@ def test_qm_status_runs_the_status_cmd(monkeypatch, tmp_path):
     assert runner.recorded[-1].argv[-1] == "dspmq -m NHAUAPP -o nativeha -x"
 
 
-def test_qm_cluster_cmd_failure_propagates(monkeypatch, tmp_path):
+def test_qm_cluster_cmd_failure_propagates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([], exit_code=5)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -182,14 +196,16 @@ def test_qm_cluster_cmd_failure_propagates(monkeypatch, tmp_path):
     assert result.exit_code == 5
 
 
-def test_qm_unknown_stack_exits_2(monkeypatch, tmp_path):
+def test_qm_unknown_stack_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     result = CliRunner().invoke(cli.app, ["qm", "create", "nope"])
     assert result.exit_code == 2
     assert "no stack" in result.output
 
 
-def test_qm_stack_without_qm_config_exits_2(monkeypatch, tmp_path):
+def test_qm_stack_without_qm_config_exits_2(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(
         monkeypatch,
         tmp_path,
@@ -205,7 +221,7 @@ def test_qm_stack_without_qm_config_exits_2(monkeypatch, tmp_path):
     assert "no qm config" in result.output
 
 
-def test_qm_stack_missing_verb_exits_2(monkeypatch, tmp_path):
+def test_qm_stack_missing_verb_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # rdqm stack implements no qm-down verb -> clean exit 2 naming the missing verb
     _seed(monkeypatch, tmp_path, _RDQM_TOPO)
     result = CliRunner().invoke(cli.app, ["qm", "down", "rdqm-rhel"])
@@ -227,7 +243,9 @@ _RDQM_TOPO = (
 )
 
 
-def test_qm_status_runs_rdqm_cmd_on_cluster_node(monkeypatch, tmp_path):
+def test_qm_status_runs_rdqm_cmd_on_cluster_node(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _RDQM_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -244,7 +262,9 @@ def test_qm_status_runs_rdqm_cmd_on_cluster_node(monkeypatch, tmp_path):
     ]
 
 
-def test_qm_create_runs_rdqm_script_with_qm_and_vip(monkeypatch, tmp_path):
+def test_qm_create_runs_rdqm_script_with_qm_and_vip(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _RDQM_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -259,7 +279,9 @@ def test_qm_create_runs_rdqm_script_with_qm_and_vip(monkeypatch, tmp_path):
     assert argv[2:] == ["RDQMAPP", "10.10.1.100", "10.60.0.50", "SVCQM", "RDQM.SVC.REQUEST"]
 
 
-def test_qm_create_rdqm_script_failure_propagates(monkeypatch, tmp_path):
+def test_qm_create_rdqm_script_failure_propagates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _RDQM_TOPO)
     runner = RecordingRunner(results=[ScriptedResult([], exit_code=4)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -272,7 +294,9 @@ _QM_VERBS = ["create", "up", "down", "status"]
 
 
 @pytest.mark.parametrize("verb", _QM_VERBS)
-def test_qm_verb_refuses_a_live_stack_without_record(monkeypatch, tmp_path, verb):
+def test_qm_verb_refuses_a_live_stack_without_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[])
     monkeypatch.setattr(cli, "build_deps", lambda v, ts: _deps(runner))
@@ -287,7 +311,9 @@ def test_qm_verb_refuses_a_live_stack_without_record(monkeypatch, tmp_path, verb
 
 
 @pytest.mark.parametrize("verb", ["up", "status"])
-def test_qm_verb_runs_on_a_live_recorded_stack(monkeypatch, tmp_path, verb):
+def test_qm_verb_runs_on_a_live_recorded_stack(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str
+) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda v, ts: _deps(runner))
@@ -314,7 +340,7 @@ _NHA_TOPO = (
 _NHA_CONN = "nha-ubuntu-a1-data-a.client.com(1414),nha-ubuntu-a2-data-a.client.com(1414)"
 
 
-def _seed_e2e(monkeypatch, tmp_path, *, playbook=True):
+def _seed_e2e(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, playbook: bool = True) -> None:
     _seed(monkeypatch, tmp_path, _NHA_TOPO)
     defaults = tmp_path / "ansible" / "roles" / "app-requester" / "defaults"
     defaults.mkdir(parents=True)
@@ -330,7 +356,9 @@ def _seed_e2e(monkeypatch, tmp_path, *, playbook=True):
         )
 
 
-def test_qm_e2e_runs_the_requester_on_the_app_host(monkeypatch, tmp_path, prepare_lab_calls):
+def test_qm_e2e_runs_the_requester_on_the_app_host(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prepare_lab_calls: list[str]
+) -> None:
     _seed_e2e(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult(["20/20 round-trips"])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -350,7 +378,7 @@ def test_qm_e2e_runs_the_requester_on_the_app_host(monkeypatch, tmp_path, prepar
     assert prepare_lab_calls == ["prepare"]
 
 
-def test_qm_e2e_count_defaults_to_5(monkeypatch, tmp_path):
+def test_qm_e2e_count_defaults_to_5(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed_e2e(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -359,7 +387,9 @@ def test_qm_e2e_count_defaults_to_5(monkeypatch, tmp_path):
     assert " --count 5 " in runner.recorded[0].argv[4]
 
 
-def test_qm_e2e_missed_round_trip_exits_nonzero(monkeypatch, tmp_path):
+def test_qm_e2e_missed_round_trip_exits_nonzero(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed_e2e(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult(["MQRC 2381"], exit_code=1)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -367,7 +397,7 @@ def test_qm_e2e_missed_round_trip_exits_nonzero(monkeypatch, tmp_path):
     assert result.exit_code == 1
 
 
-def test_qm_e2e_rejects_a_zero_count(monkeypatch, tmp_path):
+def test_qm_e2e_rejects_a_zero_count(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # --count 0 would make mq-app-requester stream forever; refuse it at the CLI.
     _seed_e2e(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[])
@@ -377,7 +407,9 @@ def test_qm_e2e_rejects_a_zero_count(monkeypatch, tmp_path):
     assert runner.recorded == []
 
 
-def test_qm_e2e_config_error_exits_2_before_any_step(monkeypatch, tmp_path, prepare_lab_calls):
+def test_qm_e2e_config_error_exits_2_before_any_step(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prepare_lab_calls: list[str]
+) -> None:
     _seed_e2e(monkeypatch, tmp_path, playbook=False)
     runner = RecordingRunner(results=[])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -388,14 +420,16 @@ def test_qm_e2e_config_error_exits_2_before_any_step(monkeypatch, tmp_path, prep
     assert prepare_lab_calls == []
 
 
-def test_qm_e2e_unknown_stack_exits_2(monkeypatch, tmp_path):
+def test_qm_e2e_unknown_stack_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed_e2e(monkeypatch, tmp_path)
     result = CliRunner().invoke(cli.app, ["qm", "e2e", "nope"])
     assert result.exit_code == 2
     assert "no stack" in result.output
 
 
-def test_qm_e2e_refuses_a_live_stack_without_record(monkeypatch, tmp_path):
+def test_qm_e2e_refuses_a_live_stack_without_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed_e2e(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[])
     monkeypatch.setattr(cli, "build_deps", lambda v, ts: _deps(runner))
@@ -406,7 +440,9 @@ def test_qm_e2e_refuses_a_live_stack_without_record(monkeypatch, tmp_path):
     assert runner.recorded == []
 
 
-def test_qm_e2e_runs_on_a_live_recorded_stack(monkeypatch, tmp_path):
+def test_qm_e2e_runs_on_a_live_recorded_stack(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed_e2e(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda v, ts: _deps(runner))
@@ -433,11 +469,13 @@ _NHA_CRR_TOPO = (
 )
 
 
-def _ansible_targets(runner):
+def _ansible_targets(runner: RecordingRunner) -> list[str]:
     return [a[1] for a in _argvs(runner) if a[0] == "ansible"]
 
 
-def test_qm_status_native_ha_crr_reports_both_sites(monkeypatch, tmp_path):
+def test_qm_status_native_ha_crr_reports_both_sites(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _NHA_CRR_TOPO)
     runner = RecordingRunner(
         results=[
@@ -454,7 +492,9 @@ def test_qm_status_native_ha_crr_reports_both_sites(monkeypatch, tmp_path):
     assert all(a[-1] == cmd for a in _argvs(runner) if a[0] == "ansible")
 
 
-def test_qm_status_native_ha_skips_a_site_b_that_is_not_running(monkeypatch, tmp_path):
+def test_qm_status_native_ha_skips_a_site_b_that_is_not_running(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # bootstrap --no-dr leaves site B absent: report site A, say site B was skipped,
     # and do not fail on an unreachable guest.
     _seed(monkeypatch, tmp_path, _NHA_CRR_TOPO)
@@ -465,7 +505,9 @@ def test_qm_status_native_ha_skips_a_site_b_that_is_not_running(monkeypatch, tmp
     assert _ansible_targets(runner) == ["nha_a[0]"]
 
 
-def test_qm_status_native_ha_site_b_failure_propagates(monkeypatch, tmp_path):
+def test_qm_status_native_ha_site_b_failure_propagates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path, _NHA_CRR_TOPO)
     runner = RecordingRunner(
         results=[

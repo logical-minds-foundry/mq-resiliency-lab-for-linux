@@ -7,12 +7,21 @@ and `PHASES[i].satisfied(stack, states)`.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 from typer.testing import CliRunner
 
 from mqlab import cli, instances
 from mqlab.instances import InstanceRecord
 from mqlab.phases import build_states
 from mqlab.versions import OsRef
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+    from mqlab.stacks import Stack
 
 # Topology mirroring test_cli_bootstrap.py: two stacks, one reserved.
 # commons includes svc+app so all_vms covers the shared distributed-path VMs.
@@ -70,7 +79,7 @@ TOPO = (
 NET_XML = "<network><name>{name}</name></network>\n"
 
 
-def _seed(monkeypatch, tmp_path):
+def _seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     lab = tmp_path / "lab"
     nets = lab / "networks"
@@ -80,7 +89,9 @@ def _seed(monkeypatch, tmp_path):
         (nets / f"{n}.xml").write_text(NET_XML.format(name=n))
 
 
-def _states(*, net=True, vms=True, provision=False, observe=False):
+def _states(
+    *, net: bool = True, vms: bool = True, provision: bool = False, observe: bool = False
+) -> dict[str, Any]:
     nets = {"net-mgmt": "active", "net-data-a": "active"} if net else {}
     guests = [
         "nha-ubuntu-a1",
@@ -101,7 +112,7 @@ def _states(*, net=True, vms=True, provision=False, observe=False):
 # --------------------------------------------------------------------------- #
 
 
-def test_status_shows_phase_completion(monkeypatch, tmp_path):
+def test_status_shows_phase_completion(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The brief's canonical test: provision unsatisfied → ✗ in output."""
     _seed(monkeypatch, tmp_path)
     monkeypatch.setattr(
@@ -114,7 +125,9 @@ def test_status_shows_phase_completion(monkeypatch, tmp_path):
     assert "provision" in result.output and "✗" in result.output
 
 
-def test_status_shows_check_for_satisfied_phases(monkeypatch, tmp_path):
+def test_status_shows_check_for_satisfied_phases(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Phases satisfied → ✓ appears; unsatisfied → ✗."""
     _seed(monkeypatch, tmp_path)
     monkeypatch.setattr(
@@ -133,7 +146,9 @@ def test_status_shows_check_for_satisfied_phases(monkeypatch, tmp_path):
         assert phase_name in result.output
 
 
-def test_status_all_satisfied_shows_only_checks(monkeypatch, tmp_path):
+def test_status_all_satisfied_shows_only_checks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When all phases are satisfied every row is ✓."""
     _seed(monkeypatch, tmp_path)
     monkeypatch.setattr(
@@ -147,7 +162,9 @@ def test_status_all_satisfied_shows_only_checks(monkeypatch, tmp_path):
     assert "✗" not in result.output
 
 
-def test_status_none_satisfied_shows_only_crosses(monkeypatch, tmp_path):
+def test_status_none_satisfied_shows_only_crosses(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When nothing is satisfied every row is ✗."""
     _seed(monkeypatch, tmp_path)
     monkeypatch.setattr(
@@ -161,12 +178,12 @@ def test_status_none_satisfied_shows_only_crosses(monkeypatch, tmp_path):
     assert "✓" not in result.output
 
 
-def test_status_probes_once_per_stack(monkeypatch, tmp_path):
+def test_status_probes_once_per_stack(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """_probe_all must be called exactly once for a single-stack invocation."""
     _seed(monkeypatch, tmp_path)
     probe_calls: list[str] = []
 
-    def _counting_probe(deps, stack):
+    def _counting_probe(deps: cli.Deps, stack: Stack) -> dict[str, Any]:
         probe_calls.append(stack.name)
         return _states(net=True, vms=True, provision=False, observe=False)
 
@@ -181,7 +198,7 @@ def test_status_probes_once_per_stack(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 
 
-def test_status_unknown_stack_exits_2(monkeypatch, tmp_path):
+def test_status_unknown_stack_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     result = CliRunner().invoke(cli.app, ["status", "no-such-stack"])
     assert result.exit_code == 2
@@ -193,7 +210,9 @@ def test_status_unknown_stack_exits_2(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 
 
-def test_status_no_arg_shows_all_non_reserved_stacks(monkeypatch, tmp_path):
+def test_status_no_arg_shows_all_non_reserved_stacks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Without a stack arg, status iterates all non-reserved stacks."""
     _seed(monkeypatch, tmp_path)
     monkeypatch.setattr(
@@ -209,7 +228,9 @@ def test_status_no_arg_shows_all_non_reserved_stacks(monkeypatch, tmp_path):
     assert "provision" in result.output
 
 
-def test_status_no_arg_skips_reserved_stack(monkeypatch, tmp_path):
+def test_status_no_arg_skips_reserved_stack(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Reserved stacks (cluster_group=None) must not appear in the all-stacks view."""
     _seed(monkeypatch, tmp_path)
     monkeypatch.setattr(
@@ -223,12 +244,14 @@ def test_status_no_arg_skips_reserved_stack(monkeypatch, tmp_path):
     assert "nativeha-rhel-crr" not in result.output
 
 
-def test_status_no_arg_probes_each_non_reserved_stack_once(monkeypatch, tmp_path):
+def test_status_no_arg_probes_each_non_reserved_stack_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """_probe_all must be called once per non-reserved stack in all-stacks mode."""
     _seed(monkeypatch, tmp_path)
     probe_calls: list[str] = []
 
-    def _counting_probe(deps, stack):
+    def _counting_probe(deps: cli.Deps, stack: Stack) -> dict[str, Any]:
         probe_calls.append(stack.name)
         return _states()
 
@@ -244,7 +267,9 @@ def test_status_no_arg_probes_each_non_reserved_stack_once(monkeypatch, tmp_path
 # --------------------------------------------------------------------------- #
 
 
-def test_status_reserved_stack_named_explicitly_does_not_crash(monkeypatch, tmp_path):
+def test_status_reserved_stack_named_explicitly_does_not_crash(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Naming a reserved stack by name must not crash — show a reserved note."""
     _seed(monkeypatch, tmp_path)
     # _probe_all should NOT be called for a reserved stack (no provision, no qm-status).
@@ -268,7 +293,7 @@ def test_status_reserved_stack_named_explicitly_does_not_crash(monkeypatch, tmp_
 # --------------------------------------------------------------------------- #
 
 
-def _probe_counting(monkeypatch):
+def _probe_counting(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     calls: list[str] = []
     monkeypatch.setattr(
         cli, "_probe_all", lambda deps, stack: calls.append(stack.name) or _states()
@@ -276,7 +301,7 @@ def _probe_counting(monkeypatch):
     return calls
 
 
-def test_status_shows_the_recorded_os(monkeypatch, tmp_path):
+def test_status_shows_the_recorded_os(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     _probe_counting(monkeypatch)
     monkeypatch.setattr(cli, "_stack_live", lambda name: True)
@@ -286,7 +311,9 @@ def test_status_shows_the_recorded_os(monkeypatch, tmp_path):
     assert "nativeha-ubuntu: OS Ubuntu 24 (ubuntu:24, instance record)" in result.output
 
 
-def test_status_unrecorded_stopped_stack_says_not_bootstrapped(monkeypatch, tmp_path):
+def test_status_unrecorded_stopped_stack_says_not_bootstrapped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """No record and not live: say so — never print the catalog default as its OS."""
     _seed(monkeypatch, tmp_path)
     _probe_counting(monkeypatch)
@@ -296,7 +323,9 @@ def test_status_unrecorded_stopped_stack_says_not_bootstrapped(monkeypatch, tmp_
     assert "ubuntu:24" not in result.output
 
 
-def test_status_live_stack_without_record_refused(monkeypatch, tmp_path):
+def test_status_live_stack_without_record_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     calls = _probe_counting(monkeypatch)
     monkeypatch.setattr(cli, "_stack_live", lambda name: True)
@@ -309,7 +338,9 @@ def test_status_live_stack_without_record_refused(monkeypatch, tmp_path):
     assert calls == []  # refused before any phase probe
 
 
-def test_status_all_stacks_view_is_gated_too(monkeypatch, tmp_path):
+def test_status_all_stacks_view_is_gated_too(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _seed(monkeypatch, tmp_path)
     calls = _probe_counting(monkeypatch)
     monkeypatch.setattr(cli, "_stack_live", lambda name: True)

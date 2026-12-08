@@ -12,6 +12,7 @@ provisioned by a stack's bootstrap provision phase — NOT by commons up.
 from __future__ import annotations
 
 import io
+from typing import TYPE_CHECKING
 
 import pytest
 from rich.console import Console
@@ -21,6 +22,13 @@ from mqlab import cli
 from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from tests.fakes import RecordingRunner, ScriptedResult
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from mqlab.orchestrator import Pauser
+    from mqlab.runner import Command, CommandRunner
 
 # ---------------------------------------------------------------------------
 # Topology: a full commons topology (obs_box + probe + svc + app groups).
@@ -56,7 +64,7 @@ TOPO = (
 )
 
 
-def _seed(monkeypatch, tmp_path):
+def _seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True, exist_ok=True)
     (tmp_path / "lab" / "topology.yaml").write_text(TOPO)
@@ -67,7 +75,7 @@ class _NoPause:
         return None
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -77,12 +85,12 @@ def _deps(runner):
 
 
 @pytest.fixture(autouse=True)
-def stub_ensure_prereqs(monkeypatch):
+def stub_ensure_prereqs(monkeypatch: pytest.MonkeyPatch) -> None:
     """commons up calls _ensure_prereqs_for_commons — stub it so no real I/O."""
     monkeypatch.setattr(cli, "_ensure_prereqs_for_commons", lambda **k: None)
 
 
-def _recorded_steps(runner):
+def _recorded_steps(runner: RecordingRunner) -> list[Command]:
     """Convenience: return the Command objects the runner saw (aliased for clarity)."""
     return runner.recorded
 
@@ -92,7 +100,7 @@ def _recorded_steps(runner):
 # ---------------------------------------------------------------------------
 
 
-def test_commons_up_provisions_shared_host(monkeypatch, tmp_path):
+def test_commons_up_provisions_shared_host(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """commons up must run site-obs.yml (the observability provision step)."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([]) for _ in range(10)])
@@ -104,7 +112,9 @@ def test_commons_up_provisions_shared_host(monkeypatch, tmp_path):
     assert any("site-obs.yml" in " ".join(s.argv) for s in _recorded_steps(runner))
 
 
-def test_commons_up_host_collector_passes_no_mqlab_path(monkeypatch, tmp_path):
+def test_commons_up_host_collector_passes_no_mqlab_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons up runs host-obs.yml as a plain connection=local play (#1252).
 
     It used to pass `mqlab_bin=<checkout>/.venv/bin/mqlab` (#950) for the root
@@ -129,7 +139,9 @@ def test_commons_up_host_collector_passes_no_mqlab_path(monkeypatch, tmp_path):
     ]
 
 
-def test_commons_up_publishes_net_state_after_the_host_collector(monkeypatch, tmp_path):
+def test_commons_up_publishes_net_state_after_the_host_collector(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons up publishes lab_network_state once host-obs.yml made the drop zone (#1253).
 
     The polling lab-net-state probe is retired; after this one-shot publish the state
@@ -149,7 +161,9 @@ def test_commons_up_publishes_net_state_after_the_host_collector(monkeypatch, tm
     assert publish[1].endswith("lab/scripts/net-state-publish.sh")
 
 
-def test_commons_up_vagrant_ups_all_commons_hosts(monkeypatch, tmp_path):
+def test_commons_up_vagrant_ups_all_commons_hosts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons up must issue vagrant up for every commons host, not just obs/probe."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([]) for _ in range(10)])
@@ -168,7 +182,7 @@ def test_commons_up_vagrant_ups_all_commons_hosts(monkeypatch, tmp_path):
     assert all_hosts_covered, f"not all commons hosts covered by vagrant up; recorded: {all_argv}"
 
 
-def test_commons_up_also_renders_artifacts(monkeypatch, tmp_path):
+def test_commons_up_also_renders_artifacts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """commons up renders the inventory/targets/dashboards as part of _obs_up_steps."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([]) for _ in range(10)])
@@ -181,7 +195,9 @@ def test_commons_up_also_renders_artifacts(monkeypatch, tmp_path):
     assert (tmp_path / "build" / "work" / "prometheus" / "targets" / "node.json").exists()
 
 
-def test_commons_up_propagates_step_failure(monkeypatch, tmp_path):
+def test_commons_up_propagates_step_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A step failure during commons up propagates the step's exit code."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult(["boom"], exit_code=5)])
@@ -192,7 +208,9 @@ def test_commons_up_propagates_step_failure(monkeypatch, tmp_path):
     assert result.exit_code == 5
 
 
-def test_commons_up_calls_prepare_lab(monkeypatch, tmp_path, prepare_lab_calls):
+def test_commons_up_calls_prepare_lab(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prepare_lab_calls: list[str]
+) -> None:
     """commons up shells vagrant — it must gate via _prepare_lab (#276)."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([]) for _ in range(10)])
@@ -204,7 +222,9 @@ def test_commons_up_calls_prepare_lab(monkeypatch, tmp_path, prepare_lab_calls):
     assert prepare_lab_calls == ["prepare"]
 
 
-def test_commons_up_ensures_commons_prereqs(monkeypatch, tmp_path):
+def test_commons_up_ensures_commons_prereqs(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons up ensures the commons fresh-volume prerequisites before running steps."""
     _seed(monkeypatch, tmp_path)
     prereq_calls: list[bool] = []
@@ -218,7 +238,9 @@ def test_commons_up_ensures_commons_prereqs(monkeypatch, tmp_path):
     assert prereq_calls == [True]
 
 
-def test_commons_up_no_extra_step_when_only_obs_probe(monkeypatch, tmp_path):
+def test_commons_up_no_extra_step_when_only_obs_probe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When commons groups contain only obs_box + probe, _commons_up_steps emits no
     extra vagrant-up step (the `if extra` branch is False)."""
     # Minimal topology: commons has only the two obs VMs — no svc/app in commons.
@@ -259,7 +281,9 @@ def test_commons_up_no_extra_step_when_only_obs_probe(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_commons_up_folds_logsearch_into_site_obs_no_separate_play(monkeypatch, tmp_path):
+def test_commons_up_folds_logsearch_into_site_obs_no_separate_play(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The log-search tier rides obs now (#1179): commons up runs site-obs.yml (which
     carries the folded log-stack configure) and no standalone site-logsearch.yml / separate
     `vagrant up logsearch` survives."""
@@ -276,7 +300,9 @@ def test_commons_up_folds_logsearch_into_site_obs_no_separate_play(monkeypatch, 
     assert not any("vagrant" in a and "logsearch" in a for a in all_argv)
 
 
-def test_commons_up_renders_fanout_gate_at_obs_endpoint(monkeypatch, tmp_path):
+def test_commons_up_renders_fanout_gate_at_obs_endpoint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons up renders build/work/logsearch/fanout.json enabling fleet-wide fan-out at
     the topology-derived Data Prepper endpoint — now the OBS node's mgmt IP (#1179)."""
     import json
@@ -294,7 +320,9 @@ def test_commons_up_renders_fanout_gate_at_obs_endpoint(monkeypatch, tmp_path):
     assert body == {"enabled": True, "endpoint": "10.50.0.2:21892"}
 
 
-def test_commons_up_site_obs_passes_snapshot_state_dir(monkeypatch, tmp_path):
+def test_commons_up_site_obs_passes_snapshot_state_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """site-obs.yml must receive opensearch_snapshot_state_dir resolved to the host-durable
     state bucket (build/state/logsearch) — the folded OpenSearch configure's restore seam."""
     _seed(monkeypatch, tmp_path)
@@ -315,7 +343,9 @@ def test_commons_up_site_obs_passes_snapshot_state_dir(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_commons_status_runs_virsh_for_commons_hosts(monkeypatch, tmp_path):
+def test_commons_status_runs_virsh_for_commons_hosts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons status uses vm_status_core, which issues virsh list --all."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([" -  lab_obs  running"])])
@@ -327,13 +357,15 @@ def test_commons_status_runs_virsh_for_commons_hosts(monkeypatch, tmp_path):
     assert runner.recorded[0].argv == ["virsh", "-c", "qemu:///system", "list", "--all"]
 
 
-def test_commons_status_surfaces_obs_not_a_separate_logsearch(monkeypatch, tmp_path):
+def test_commons_status_surfaces_obs_not_a_separate_logsearch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons status surfaces obs (which carries the consolidated log-search tier, #1179);
     there is no separate `logsearch` node to list."""
     _seed(monkeypatch, tmp_path)
     captured: dict[str, list[str]] = {}
 
-    def _fake_status(runner, renderer, transcript, *, guests):  # noqa: ANN001, ARG001
+    def _fake_status(runner, renderer, transcript, *, guests) -> int:  # noqa: ANN001, ARG001
         captured["guests"] = guests
         return 0
 
@@ -348,7 +380,9 @@ def test_commons_status_surfaces_obs_not_a_separate_logsearch(monkeypatch, tmp_p
     assert "logsearch" not in captured["guests"]
 
 
-def test_commons_status_nonzero_exit_propagates(monkeypatch, tmp_path):
+def test_commons_status_nonzero_exit_propagates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A virsh failure during commons status propagates the exit code."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([], exit_code=1)])
@@ -371,7 +405,7 @@ def _dom_listing(states: dict[str, str]) -> ScriptedResult:
     return ScriptedResult(lines)
 
 
-def test_commons_down_destroys_commons_vms(monkeypatch, tmp_path):
+def test_commons_down_destroys_commons_vms(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """commons down plans destroy steps over the commons members."""
     _seed(monkeypatch, tmp_path)
     # Provide virsh output showing all commons VMs running so _plan_destroy emits real
@@ -397,7 +431,7 @@ def test_commons_down_destroys_commons_vms(monkeypatch, tmp_path):
         )
 
 
-def test_commons_down_removes_fanout_gate(monkeypatch, tmp_path):
+def test_commons_down_removes_fanout_gate(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """commons down removes the fan-out gate file so fleet-wide fan-out reverts to
     inert (no fan-out pointed at a torn-down endpoint on the next observe run)."""
     _seed(monkeypatch, tmp_path)
@@ -417,7 +451,9 @@ def test_commons_down_removes_fanout_gate(monkeypatch, tmp_path):
     assert not gate.exists(), "fan-out gate file must be removed on commons down"
 
 
-def test_commons_down_absent_vms_emit_no_steps(monkeypatch, tmp_path):
+def test_commons_down_absent_vms_emit_no_steps(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When all commons VMs are absent, commons down completes with no destroy steps."""
     _seed(monkeypatch, tmp_path)
     # Empty virsh output: all VMs absent -> _plan_destroy emits notes, not steps
@@ -435,14 +471,16 @@ def test_commons_down_absent_vms_emit_no_steps(monkeypatch, tmp_path):
     assert captured == []
 
 
-def test_commons_down_step_failure_propagates_exit_code(monkeypatch, tmp_path):
+def test_commons_down_step_failure_propagates_exit_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A step failure during commons down propagates the step's exit code."""
     _seed(monkeypatch, tmp_path)
     commons_hosts = ["obs", "mon-probe", "svc-sim", "app-client"]
     virsh_result = _dom_listing(dict.fromkeys(commons_hosts, "running"))
 
     class _FailRunner:
-        def run(self, command, on_line):  # noqa: ARG002
+        def run(self, command: Command, on_line: Callable[[str], None]) -> int:  # noqa: ARG002
             # First call returns the virsh output (probe); all subsequent calls fail
             if not hasattr(self, "_probed"):
                 self._probed = True
@@ -463,7 +501,7 @@ def test_commons_down_step_failure_propagates_exit_code(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_commons_bad_subcommand_shows_help(monkeypatch, tmp_path):
+def test_commons_bad_subcommand_shows_help(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """An unrecognised (or missing) subcommand exits non-zero and shows usage."""
     _seed(monkeypatch, tmp_path)
 
@@ -472,7 +510,7 @@ def test_commons_bad_subcommand_shows_help(monkeypatch, tmp_path):
     assert result.exit_code != 0
 
 
-def test_commons_no_subcommand_shows_help():
+def test_commons_no_subcommand_shows_help() -> None:
     """Invoking `commons` with no subcommand exits non-zero (no_args_is_help=True)."""
     result = CliRunner().invoke(cli.app, ["commons"])
     assert result.exit_code != 0
@@ -489,7 +527,7 @@ class _FailPause:
         raise cli.NoTTYError("no tty")
 
 
-def _deps_pauser(runner, pauser):
+def _deps_pauser(runner: CommandRunner, pauser: Pauser) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -498,7 +536,7 @@ def _deps_pauser(runner, pauser):
     )
 
 
-def test_commons_up_without_tty_exits_two(monkeypatch, tmp_path):
+def test_commons_up_without_tty_exits_two(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """commons up --step with no TTY: _execute surfaces NoTTYError as exit 2."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([]) for _ in range(10)])
@@ -509,7 +547,9 @@ def test_commons_up_without_tty_exits_two(monkeypatch, tmp_path):
     assert result.exit_code == 2
 
 
-def test_commons_down_without_tty_exits_two(monkeypatch, tmp_path):
+def test_commons_down_without_tty_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons down --step with no TTY: _execute_stateful surfaces NoTTYError as exit 2."""
     _seed(monkeypatch, tmp_path)
     commons_hosts = ["obs", "mon-probe", "svc-sim", "app-client"]
@@ -522,7 +562,9 @@ def test_commons_down_without_tty_exits_two(monkeypatch, tmp_path):
     assert result.exit_code == 2
 
 
-def test_commons_down_shut_off_vm_undefines_directly(monkeypatch, tmp_path):
+def test_commons_down_shut_off_vm_undefines_directly(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A shut-off (not live) commons VM hits _plan_destroy's direct-undefine branch."""
     _seed(monkeypatch, tmp_path)
     virsh_result = _dom_listing({"obs": "shut off"})  # off, not live -> undefine directly
@@ -542,7 +584,9 @@ def test_commons_down_shut_off_vm_undefines_directly(monkeypatch, tmp_path):
     assert obs_steps == ["obs undefine"]
 
 
-def test_commons_up_threads_obs_manifest_overlay(monkeypatch, tmp_path):
+def test_commons_up_threads_obs_manifest_overlay(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When the shared obs manifest exists, _obs_manifest_args adds an -e @overlay arg
     to the site-obs.yml provision step (the surviving exerciser is commons up)."""
     _seed(monkeypatch, tmp_path)
@@ -568,7 +612,9 @@ def test_commons_up_threads_obs_manifest_overlay(monkeypatch, tmp_path):
     assert ["-e", f"@{overlay}"] in pairs
 
 
-def test_commons_up_heals_the_discovered_relay_after_net_state(monkeypatch, tmp_path):
+def test_commons_up_heals_the_discovered_relay_after_net_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """commons up heals the Grafana relay via `mqlab obs relay-heal`, which discovers the
     profile's relay unit + port at run time, never a hardcoded :3000 unit (#1450)."""
     _seed(monkeypatch, tmp_path)

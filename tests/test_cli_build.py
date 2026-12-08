@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from typing import TYPE_CHECKING, NoReturn
 
 import pytest
 import typer
@@ -12,32 +13,35 @@ from mqlab.buildenv import BuildEnvError
 from mqlab.cli import _build_ensure as _real_build_ensure  # captured before the autouse stub
 from tests.fakes import RecordingRunner, ScriptedResult
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 runner = CliRunner()
 
 
-def test_build_path_prints_bucket(monkeypatch, tmp_path):
+def test_build_path_prints_bucket(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(cli, "_build_bucket_path", lambda bucket: tmp_path / "build" / bucket)
     result = runner.invoke(cli.app, ["build", "path", "cache"])
     assert result.exit_code == 0
     assert str(tmp_path / "build" / "cache") in result.stdout
 
 
-def test_build_path_unknown_bucket_exits_two(monkeypatch):
-    def boom(bucket):
+def test_build_path_unknown_bucket_exits_two(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(bucket: str) -> NoReturn:
         raise BuildEnvError("unknown bucket")
 
     monkeypatch.setattr(cli, "_build_bucket_path", boom)
     assert runner.invoke(cli.app, ["build", "path", "nope"]).exit_code == 2
 
 
-def test_build_ensure_calls_seam(monkeypatch):
+def test_build_ensure_calls_seam(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
     monkeypatch.setattr(cli, "_build_ensure", lambda: called.setdefault("y", True))
     assert runner.invoke(cli.app, ["build", "ensure"]).exit_code == 0
     assert called == {"y": True}
 
 
-def test_build_clean_default(monkeypatch):
+def test_build_clean_default(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = {}
     monkeypatch.setattr(cli, "_build_clean", lambda **kw: seen.update(kw) or ["work", "temp"])
     result = runner.invoke(cli.app, ["build", "clean"])
@@ -46,14 +50,14 @@ def test_build_clean_default(monkeypatch):
     assert seen == {"drop_cache": False, "drop_state": False}
 
 
-def test_build_clean_cache(monkeypatch):
+def test_build_clean_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = {}
     monkeypatch.setattr(cli, "_build_clean", lambda **kw: seen.update(kw) or [])
     runner.invoke(cli.app, ["build", "clean", "--cache"])
     assert seen["drop_cache"] is True
 
 
-def test_build_clean_state_requires_confirmation(monkeypatch):
+def test_build_clean_state_requires_confirmation(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
     monkeypatch.setattr(cli, "_build_clean", lambda **kw: called.update(kw) or [])
     result = runner.invoke(cli.app, ["build", "clean", "--state"])  # no --yes-destroy-state
@@ -61,7 +65,7 @@ def test_build_clean_state_requires_confirmation(monkeypatch):
     assert called == {}  # refused before doing anything
 
 
-def test_build_clean_state_with_confirmation_runs(monkeypatch):
+def test_build_clean_state_with_confirmation_runs(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
     monkeypatch.setattr(cli, "_build_clean", lambda **kw: called.update(kw) or ["state"])
     result = runner.invoke(cli.app, ["build", "clean", "--state", "--yes-destroy-state"])
@@ -69,7 +73,7 @@ def test_build_clean_state_with_confirmation_runs(monkeypatch):
     assert called["drop_state"] is True
 
 
-def test_build_status_lists_buckets(monkeypatch, tmp_path):
+def test_build_status_lists_buckets(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     monkeypatch.setattr(cli, "_build_bucket_path", lambda bucket: tmp_path / "build" / bucket)
     result = runner.invoke(cli.app, ["build", "status"])
@@ -77,10 +81,12 @@ def test_build_status_lists_buckets(monkeypatch, tmp_path):
     assert "cache" in result.stdout and "local" in result.stdout
 
 
-def test_build_status_git_failure_prints_diagnosis_and_exits_two(monkeypatch, tmp_path):
+def test_build_status_git_failure_prints_diagnosis_and_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
 
-    def boom(bucket):
+    def boom(bucket: str) -> NoReturn:
         raise BuildEnvError("git failed (exit 128): git rev-parse --git-dir\n  stderr: fatal: x")
 
     monkeypatch.setattr(cli, "_build_bucket_path", boom)
@@ -89,7 +95,7 @@ def test_build_status_git_failure_prints_diagnosis_and_exits_two(monkeypatch, tm
     assert "stderr: fatal: x" in result.stderr
 
 
-def test_build_migrate_dry_run_and_real(monkeypatch, tmp_path):
+def test_build_migrate_dry_run_and_real(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     monkeypatch.setattr(
         cli.buildenv,
@@ -116,12 +122,14 @@ def test_build_migrate_dry_run_and_real(monkeypatch, tmp_path):
     assert real.exit_code == 0
 
 
-def test_build_migrate_collision_is_a_clean_error_not_a_traceback(monkeypatch, tmp_path):
+def test_build_migrate_collision_is_a_clean_error_not_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # #1295: a migrate collision used to escape as a Python traceback. It must print the
     # diagnosis (naming the fully-qualified fix) and exit non-zero, before any box rename.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
 
-    def collide(repo, *, dry_run):
+    def collide(repo: Path, *, dry_run: bool) -> NoReturn:
         raise BuildEnvError("migrate collision; re-run `mqlab build migrate`.")
 
     monkeypatch.setattr(cli.buildenv, "migrate", collide)
@@ -136,13 +144,13 @@ def test_build_migrate_collision_is_a_clean_error_not_a_traceback(monkeypatch, t
 
 
 # --- the real seams delegate to buildenv with repo_root() ---
-def test_build_bucket_path_seam(monkeypatch, tmp_path):
+def test_build_bucket_path_seam(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     monkeypatch.setattr(cli.buildenv, "bucket_path", lambda bucket, repo: repo / "build" / bucket)
     assert cli._build_bucket_path("cache") == tmp_path / "build" / "cache"
 
 
-def test_build_ensure_seam(monkeypatch, tmp_path):
+def test_build_ensure_seam(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     seen = {}
     monkeypatch.setattr(cli.buildenv, "ensure", lambda repo: seen.setdefault("repo", repo))
@@ -151,7 +159,9 @@ def test_build_ensure_seam(monkeypatch, tmp_path):
     assert seen["repo"] == tmp_path
 
 
-def test_build_ensure_exports_the_bucket_env_to_children(monkeypatch, tmp_path):
+def test_build_ensure_exports_the_bucket_env_to_children(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # #1569: every lab verb wires build/ and then exports MQLAB_<BUCKET>_DIR, so the
     # scripts, playbooks and Vagrantfile it spawns resolve buckets through the one
     # authority instead of from their own location (which forked state per worktree).
@@ -160,7 +170,7 @@ def test_build_ensure_exports_the_bucket_env_to_children(monkeypatch, tmp_path):
     exported = {"MQLAB_STATE_DIR": "/main/build/state", "MQLAB_WORK_DIR": "/wt/build/work"}
     seen = {}
 
-    def fake_env(repo):
+    def fake_env(repo: Path) -> dict[str, str]:
         seen["repo"] = repo
         return exported
 
@@ -171,11 +181,13 @@ def test_build_ensure_exports_the_bucket_env_to_children(monkeypatch, tmp_path):
     assert os.environ["MQLAB_WORK_DIR"] == "/wt/build/work"
 
 
-def test_build_ensure_failure_exports_nothing(monkeypatch, tmp_path):
+def test_build_ensure_failure_exports_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     monkeypatch.setattr(cli.buildenv, "ensure", lambda repo: None)
 
-    def boom(repo):
+    def boom(repo: Path) -> NoReturn:
         raise BuildEnvError("git failed")
 
     monkeypatch.setattr(cli.buildenv, "bucket_env", boom)
@@ -185,7 +197,9 @@ def test_build_ensure_failure_exports_nothing(monkeypatch, tmp_path):
     assert "MQLAB_STATE_DIR" not in os.environ
 
 
-def test_build_ensure_seam_prints_git_stderr_and_exits_one(monkeypatch, tmp_path, capsys):
+def test_build_ensure_seam_prints_git_stderr_and_exits_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     # #1261: the bootstrap transcript must show git's actual reason, not a bare traceback.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     msg = (
@@ -193,7 +207,7 @@ def test_build_ensure_seam_prints_git_stderr_and_exits_one(monkeypatch, tmp_path
         "  stderr: fatal: detected dubious ownership in repository at '/repo'"
     )
 
-    def boom(repo):
+    def boom(repo: Path) -> NoReturn:
         raise BuildEnvError(msg)
 
     monkeypatch.setattr(cli.buildenv, "ensure", boom)
@@ -203,7 +217,7 @@ def test_build_ensure_seam_prints_git_stderr_and_exits_one(monkeypatch, tmp_path
     assert "mqlab: cannot wire build/: " + msg in capsys.readouterr().err
 
 
-def test_build_clean_seam(monkeypatch, tmp_path):
+def test_build_clean_seam(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     seen = {}
     monkeypatch.setattr(
@@ -218,7 +232,7 @@ def test_build_clean_seam(monkeypatch, tmp_path):
 
 
 # --- root callback: wire the buckets before any non-build command runs (#304) ---
-def test_root_callback_runs_build_ensure_for_lab_commands(monkeypatch):
+def test_root_callback_runs_build_ensure_for_lab_commands(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
     monkeypatch.setattr(cli, "_build_ensure", lambda: calls.append("ensure"))
     # obs open is a side-effect-free surviving command — it just prints URLs, so it
@@ -228,7 +242,9 @@ def test_root_callback_runs_build_ensure_for_lab_commands(monkeypatch):
     assert calls == ["ensure"]  # the callback wired the buckets before the command body
 
 
-def test_root_callback_skips_the_build_group(monkeypatch, tmp_path):
+def test_root_callback_skips_the_build_group(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     calls = []
     monkeypatch.setattr(cli, "_build_ensure", lambda: calls.append("ensure"))
     monkeypatch.setattr(cli, "_build_bucket_path", lambda bucket: tmp_path / "build" / bucket)
@@ -237,14 +253,16 @@ def test_root_callback_skips_the_build_group(monkeypatch, tmp_path):
     assert calls == []  # build manages buckets explicitly; `build path` stays a cheap lookup
 
 
-def test_obs_net_state_skips_build_ensure_even_when_git_would_fail(monkeypatch, tmp_path):
+def test_obs_net_state_skips_build_ensure_even_when_git_would_fail(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # #1261: render-only `obs net-state` must not depend on git. Wire the REAL
     # _build_ensure against a git runner that always fails: net-state still succeeds.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab" / "networks").mkdir(parents=True)
     (tmp_path / "lab" / "networks" / "net-hb-a.xml").write_text("<network/>")
 
-    def git_fails(args, **kwargs):
+    def git_fails(args: list[str], **kwargs: object) -> NoReturn:
         raise subprocess.CalledProcessError(128, args, output="", stderr="fatal: dubious")
 
     monkeypatch.setattr(cli.buildenv.subprocess, "run", git_fails)
@@ -256,7 +274,7 @@ def test_obs_net_state_skips_build_ensure_even_when_git_would_fail(monkeypatch, 
     assert not (tmp_path / "build").exists()  # wrote nothing under build/
 
 
-def test_other_obs_commands_still_run_build_ensure(monkeypatch):
+def test_other_obs_commands_still_run_build_ensure(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
     monkeypatch.setattr(cli, "_build_ensure", lambda: calls.append("ensure"))
     result = runner.invoke(cli.app, ["obs", "open"])
@@ -264,11 +282,13 @@ def test_other_obs_commands_still_run_build_ensure(monkeypatch):
     assert calls == ["ensure"]  # exactly once: the obs group callback, not the root too
 
 
-def test_build_writing_command_runs_build_ensure_and_fails_loud_on_git(monkeypatch, tmp_path):
+def test_build_writing_command_runs_build_ensure_and_fails_loud_on_git(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # A build-writing verb keeps the check: with git failing it stops, printing git's stderr.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
 
-    def boom(repo):
+    def boom(repo: Path) -> NoReturn:
         raise BuildEnvError("git failed (exit 128): git rev-parse --git-dir\n  stderr: fatal: y")
 
     monkeypatch.setattr(cli.buildenv, "ensure", boom)
@@ -278,19 +298,19 @@ def test_build_writing_command_runs_build_ensure_and_fails_loud_on_git(monkeypat
     assert "stderr: fatal: y" in result.stderr
 
 
-def test_build_free_allowlist_is_exactly_net_state():
+def test_build_free_allowlist_is_exactly_net_state() -> None:
     # Guard: additions must be justified in cli._BUILD_FREE's comment (#1261).
     assert frozenset({("obs", "net-state")}) == cli._BUILD_FREE
 
 
-def test_root_callback_noop_without_subcommand(monkeypatch):
+def test_root_callback_noop_without_subcommand(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
     monkeypatch.setattr(cli, "_build_ensure", lambda: calls.append("ensure"))
     runner.invoke(cli.app, [])  # bare `mqlab` -> help; no subcommand to wire for
     assert calls == []
 
 
-def test_main_invokes_the_app(monkeypatch):
+def test_main_invokes_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
     called: list[bool] = []
     monkeypatch.setattr(cli, "app", lambda: called.append(True))
     cli.main()

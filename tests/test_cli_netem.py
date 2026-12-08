@@ -11,6 +11,7 @@ not here.
 from __future__ import annotations
 
 import io
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from typer.testing import CliRunner
@@ -20,13 +21,20 @@ from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from tests.fakes import RecordingRunner, ScriptedResult
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+    from mqlab.runner import CommandRunner
+
 
 class _NoPause:
     def wait(self) -> None:
         return None
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -35,13 +43,13 @@ def _deps(runner):
     )
 
 
-def _seed(monkeypatch, tmp_path):
+def _seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # netem needs no topology (it shapes the host bridge, not a stack) — only a repo
     # root so lab_script() resolves lab/scripts/net-latency.sh.
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
 
 
-def test_netem_set_shells_script(monkeypatch, tmp_path):
+def test_netem_set_shells_script(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -53,7 +61,7 @@ def test_netem_set_shells_script(monkeypatch, tmp_path):
     assert cmd.argv[2:] == ["set", "10ms"]
 
 
-def test_netem_clear_shells_script(monkeypatch, tmp_path):
+def test_netem_clear_shells_script(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -65,7 +73,7 @@ def test_netem_clear_shells_script(monkeypatch, tmp_path):
     assert cmd.argv[2:] == ["clear"]
 
 
-def test_netem_show_shells_script(monkeypatch, tmp_path):
+def test_netem_show_shells_script(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -77,7 +85,7 @@ def test_netem_show_shells_script(monkeypatch, tmp_path):
     assert cmd.argv[2:] == ["show"]
 
 
-def test_netem_script_failure_propagates(monkeypatch, tmp_path):
+def test_netem_script_failure_propagates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[ScriptedResult([], exit_code=7)])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner))
@@ -87,7 +95,7 @@ def test_netem_script_failure_propagates(monkeypatch, tmp_path):
     assert result.exit_code == 7
 
 
-def test_netem_no_subcommand_is_help(monkeypatch, tmp_path):
+def test_netem_no_subcommand_is_help(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _seed(monkeypatch, tmp_path)
     result = CliRunner().invoke(cli.app, ["netem"])
     # no_args_is_help -> usage, non-zero, never a no-op success.
