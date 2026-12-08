@@ -26,7 +26,7 @@ from tests.fakes import RecordingRunner, ScriptedResult
 
 if TYPE_CHECKING:
     import pytest
-    from click.testing import Result
+    from typer.testing import Result
 
     from mqlab.runner import Command, CommandRunner
 

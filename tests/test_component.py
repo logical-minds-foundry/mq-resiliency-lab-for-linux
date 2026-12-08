@@ -297,7 +297,9 @@ def test_build_runs_the_gate_in_order_and_stages_everything(lab: Path, tools: Fa
     assert component.current("demo") == art
 
 
-def test_build_without_sdist_group_units_or_deps(lab: Path, tools: FakeTools) -> None:
+def test_build_without_sdist_group_units_or_deps(
+    lab: Path, tools: FakeTools, monkeypatch: pytest.MonkeyPatch
+) -> None:
     comp = lab / "components" / "demo"
     (comp / "pyproject.toml").write_text("[project]\nname = 'demo'\nversion = '0.2.0'\n")
     (comp / "systemd" / "demo.service").unlink()
@@ -310,7 +312,7 @@ def test_build_without_sdist_group_units_or_deps(lab: Path, tools: FakeTools) ->
             Path(command.argv[command.argv.index("-o") + 1]).write_text("# no deps\n")
         return rc
 
-    tools.run = no_deps  # type: ignore[method-assign]
+    monkeypatch.setattr(tools, "run", no_deps)
     art = _build(tools)
     assert sorted(p.name for p in art.path.iterdir()) == [
         "BUILD.json",
