@@ -8,6 +8,8 @@ registry with plain dicts and assert the emitted CommandStep argv/labels.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 import pytest
 
 from mqlab.orchestrator import CommandStep
@@ -27,6 +29,9 @@ from mqlab.phases import (
 from mqlab.scrape import mq_exporters_path
 from mqlab.stacks import lab_stacks
 from mqlab.versions import VersionError, load_catalog, node_boxes
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Mirror tests/test_stacks.py's seeded topology, plus the lab networks the net
 # phase enumerates and the commons (obs_box/probe/svc/app) groups the vms phase
@@ -77,7 +82,7 @@ TOPO = (
 NET_XML = "<network><name>{name}</name></network>\n"
 
 
-def _seed(tmp_path):
+def _seed(tmp_path: Path) -> None:
     lab = tmp_path / "lab"
     nets = lab / "networks"
     nets.mkdir(parents=True)
@@ -86,7 +91,9 @@ def _seed(tmp_path):
         (nets / f"{n}.xml").write_text(NET_XML.format(name=n))
 
 
-def _fake_states(net=True, vms=True, provision=False, observe=False):
+def _fake_states(
+    net: bool = True, vms: bool = True, provision: bool = False, observe: bool = False
+) -> dict[str, Any]:
     """Produce the states dict the satisfied predicates consume.
 
     Shape (the contract Task 4's _probe_all fills):
@@ -111,11 +118,13 @@ def _fake_states(net=True, vms=True, provision=False, observe=False):
     return {"nets": nets, "domains": domains, "qm_up": provision, "observe": observe}
 
 
-def test_phase_order():
+def test_phase_order() -> None:
     assert [p.name for p in PHASES] == ["net", "vms", "provision", "observe"]
 
 
-def test_first_unsatisfied_resumes_from_gap(monkeypatch, tmp_path):
+def test_first_unsatisfied_resumes_from_gap(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -123,28 +132,28 @@ def test_first_unsatisfied_resumes_from_gap(monkeypatch, tmp_path):
     assert first_unsatisfied(stack, states) == 2  # provision
 
 
-def test_all_satisfied_returns_none(monkeypatch, tmp_path):
+def test_all_satisfied_returns_none(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
     assert first_unsatisfied(stack, _fake_states(True, True, True, True)) is None
 
 
-def test_first_unsatisfied_net_gap(monkeypatch, tmp_path):
+def test_first_unsatisfied_net_gap(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
     assert first_unsatisfied(stack, _fake_states(net=False)) == 0
 
 
-def test_first_unsatisfied_vms_gap(monkeypatch, tmp_path):
+def test_first_unsatisfied_vms_gap(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
     assert first_unsatisfied(stack, _fake_states(net=True, vms=False)) == 1
 
 
-def test_first_unsatisfied_observe_gap(monkeypatch, tmp_path):
+def test_first_unsatisfied_observe_gap(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -159,7 +168,9 @@ def test_first_unsatisfied_observe_gap(monkeypatch, tmp_path):
 # (obs_box) and is therefore already part of all_vms via `_commons_members`.
 
 
-def test_logsearch_member_helper_is_retired(monkeypatch, tmp_path):
+def test_logsearch_member_helper_is_retired(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     from mqlab import phases
 
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -168,7 +179,7 @@ def test_logsearch_member_helper_is_retired(monkeypatch, tmp_path):
     assert not hasattr(phases, "_LOGSEARCH_GROUP")
 
 
-def test_obs_is_in_all_vms_via_commons(monkeypatch, tmp_path):
+def test_obs_is_in_all_vms_via_commons(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # obs (the consolidated observability node) rides the obs_box commons group, so
     # all_vms includes it on every bootstrap without a separate logsearch member set.
     from mqlab.phases import _commons_members, all_vms
@@ -182,7 +193,9 @@ def test_obs_is_in_all_vms_via_commons(monkeypatch, tmp_path):
 # --- satisfied predicate edge branches ---
 
 
-def test_net_unsatisfied_when_one_net_inactive(monkeypatch, tmp_path):
+def test_net_unsatisfied_when_one_net_inactive(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -192,7 +205,7 @@ def test_net_unsatisfied_when_one_net_inactive(monkeypatch, tmp_path):
     assert net_phase.satisfied(stack, states) is False
 
 
-def test_vms_unsatisfied_when_commons_down(monkeypatch, tmp_path):
+def test_vms_unsatisfied_when_commons_down(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -202,7 +215,7 @@ def test_vms_unsatisfied_when_commons_down(monkeypatch, tmp_path):
     assert vms_phase.satisfied(stack, states) is False
 
 
-def test_vms_satisfied_when_all_running(monkeypatch, tmp_path):
+def test_vms_satisfied_when_all_running(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -212,7 +225,9 @@ def test_vms_satisfied_when_all_running(monkeypatch, tmp_path):
 # --- build_steps: argv/label assertions for nativeha-ubuntu ---
 
 
-def test_net_build_steps_delegates_to_idempotent_net_up(monkeypatch, tmp_path):
+def test_net_build_steps_delegates_to_idempotent_net_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # The net phase must be idempotent: re-running it against already-existing /
     # already-active networks (e.g. after a base-VM reboot) must NOT error (#974).
     # Idempotency is single-sourced in lab/scripts/net-up.sh — which defines only if
@@ -251,13 +266,13 @@ _EXPECTED_VMS = [
 ]
 
 
-def _seed_boot_batch(tmp_path, value) -> None:
+def _seed_boot_batch(tmp_path: Path, value: object) -> None:
     """Seed the base topology plus an explicit `boot_batch: <value>` line."""
     _seed(tmp_path)
     (tmp_path / "lab" / "topology.yaml").write_text(f"{TOPO}boot_batch: {value}\n")
 
 
-def _batch_payload(step) -> list[str]:
+def _batch_payload(step: CommandStep) -> list[str]:
     """The guest names of one `vagrant up [--no-parallel] <batch>` step, with the
     optional #859 serialization flag stripped — so the ordering/chunking assertions
     stay independent of whether that batch shares a box."""
@@ -270,12 +285,12 @@ def _batch_payload(step) -> list[str]:
     return rest
 
 
-def _is_serial(step) -> bool:
+def _is_serial(step: CommandStep) -> bool:
     """True iff this batch step carries the #859 --no-parallel serialization flag."""
     return "--no-parallel" in step.command.argv
 
 
-def _batched_targets(steps) -> list[str]:
+def _batched_targets(steps: list[CommandStep]) -> list[str]:
     """Flatten the per-batch `vagrant up <batch>` steps back into one ordered list,
     asserting each step is a well-formed vagrant-up call (flag stripped)."""
     flat: list[str] = []
@@ -284,7 +299,9 @@ def _batched_targets(steps) -> list[str]:
     return flat
 
 
-def test_vms_build_steps_vagrant_up_members_and_commons(monkeypatch, tmp_path):
+def test_vms_build_steps_vagrant_up_members_and_commons(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -300,7 +317,9 @@ def test_vms_build_steps_vagrant_up_members_and_commons(monkeypatch, tmp_path):
     assert "app-client" in targets
 
 
-def test_vms_build_steps_batches_default_n_preserving_order(monkeypatch, tmp_path):
+def test_vms_build_steps_batches_default_n_preserving_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The default (unset boot_batch) chunks the ordered list into ceil(L/4) batches,
     each a contiguous slice — no reordering (#638)."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -327,7 +346,7 @@ def test_vms_build_steps_batches_default_n_preserving_order(monkeypatch, tmp_pat
     ]
 
 
-def test_vms_build_steps_custom_boot_batch(monkeypatch, tmp_path):
+def test_vms_build_steps_custom_boot_batch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A topology `boot_batch: 2` yields ceil(9/2) = 5 ordered contiguous batches."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_boot_batch(tmp_path, 2)
@@ -344,7 +363,9 @@ def test_vms_build_steps_custom_boot_batch(monkeypatch, tmp_path):
     assert _batched_targets(steps) == _EXPECTED_VMS
 
 
-def test_vms_build_steps_serial_when_batch_one(monkeypatch, tmp_path):
+def test_vms_build_steps_serial_when_batch_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """boot_batch: 1 is fully serial — one guest per `vagrant up`, order preserved."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_boot_batch(tmp_path, 1)
@@ -357,7 +378,9 @@ def test_vms_build_steps_serial_when_batch_one(monkeypatch, tmp_path):
     assert _batched_targets(steps) == _EXPECTED_VMS
 
 
-def test_vms_build_steps_single_batch_when_n_ge_len(monkeypatch, tmp_path):
+def test_vms_build_steps_single_batch_when_n_ge_len(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A boot_batch >= the VM count collapses to one `vagrant up` (old all-at-once),
     labelled without the [i/n] progress suffix."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -370,7 +393,9 @@ def test_vms_build_steps_single_batch_when_n_ge_len(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("bad", [0, -3, "four", 2.5, True])
-def test_boot_batch_rejects_non_positive_int(monkeypatch, tmp_path, bad):
+def test_boot_batch_rejects_non_positive_int(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, bad: object
+) -> None:
     """A garbled dial fails loud rather than silently dropping/reordering VMs."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_boot_batch(tmp_path, bad)
@@ -378,7 +403,7 @@ def test_boot_batch_rejects_non_positive_int(monkeypatch, tmp_path, bad):
         _boot_batch()
 
 
-def test_boot_batch_defaults_when_unset(monkeypatch, tmp_path):
+def test_boot_batch_defaults_when_unset(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)  # no boot_batch key
     assert _boot_batch() == _DEFAULT_BOOT_BATCH
@@ -396,7 +421,9 @@ def test_boot_batch_defaults_when_unset(monkeypatch, tmp_path):
         (["a", "b", "c", "d"], 2, [["a", "b"], ["c", "d"]]),  # exact multiple
     ],
 )
-def test_batch_guests_contiguous_chunks(items, size, expected):
+def test_batch_guests_contiguous_chunks(
+    items: list[str], size: int, expected: list[list[str]]
+) -> None:
     """_batch_guests emits ceil(L/N) contiguous, in-order chunks for every edge case."""
     assert _batch_guests(items, size) == expected
 
@@ -420,7 +447,7 @@ _BOX_TOPO = {
 _BOXES = node_boxes(_BOX_TOPO, load_catalog())
 
 
-def test_guest_box_resolves_role_to_generated_box():
+def test_guest_box_resolves_role_to_generated_box() -> None:
     """A guest's contention key is the generated box its role resolves to."""
     cat = load_catalog()
     assert (
@@ -430,20 +457,22 @@ def test_guest_box_resolves_role_to_generated_box():
     assert _guest_box("svc-sim", _BOXES) == cat.box("mq-client", cat.infra_mq).name
 
 
-def test_guest_box_infra_nodes_share_the_infra_box():
+def test_guest_box_infra_nodes_share_the_infra_box() -> None:
     """Both DNS nodes clone the one infra box on the infra OS, so they contend."""
     cat = load_catalog()
     assert _guest_box("infra-client", _BOXES) == _guest_box("infra-svc", _BOXES)
     assert _guest_box("infra-client", _BOXES) == cat.box("infra", cat.infra).name
 
 
-def test_guest_box_refuses_a_guest_that_is_not_a_node():
+def test_guest_box_refuses_a_guest_that_is_not_a_node() -> None:
     """A group host absent from nodes: has no box to clone: fail loud, never guess."""
     with pytest.raises(ValueError, match="guest not-a-node is not a node in lab/topology.yaml"):
         _guest_box("not-a-node", _BOXES)
 
 
-def test_vms_steps_fail_loud_on_an_unknown_box_role(monkeypatch, tmp_path):
+def test_vms_steps_fail_loud_on_an_unknown_box_role(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A garbled role is refused by the version layer before any boot is grouped."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
@@ -467,12 +496,14 @@ def test_vms_steps_fail_loud_on_an_unknown_box_role(monkeypatch, tmp_path):
         ([], False),  # empty batch → nothing to serialize
     ],
 )
-def test_batch_shares_box(batch, expected):
+def test_batch_shares_box(batch: list[str], expected: bool) -> None:
     """A batch needs --no-parallel iff two+ of its guests clone the same box (#859)."""
     assert _batch_shares_box(batch, _BOXES) is expected
 
 
-def test_provision_build_steps_playbook_and_qm_vars(monkeypatch, tmp_path):
+def test_provision_build_steps_playbook_and_qm_vars(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -495,7 +526,9 @@ def test_provision_build_steps_playbook_and_qm_vars(monkeypatch, tmp_path):
     assert "svc_req_queue=NHAU.SVC.REQUEST" in argv  # this stack's own queue on SVCQM
 
 
-def test_provision_build_steps_raises_when_no_playbook(monkeypatch, tmp_path):
+def test_provision_build_steps_raises_when_no_playbook(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     # nativeha-ubuntu is reserved: provision: null — build_steps must fail loud.
     topo = (
@@ -563,7 +596,7 @@ RHEL_TOPO = (
 )
 
 
-def _seed_rhel(tmp_path):
+def _seed_rhel(tmp_path: Path) -> None:
     lab = tmp_path / "lab"
     nets = lab / "networks"
     nets.mkdir(parents=True)
@@ -572,7 +605,9 @@ def _seed_rhel(tmp_path):
         (nets / f"{n}.xml").write_text(NET_XML.format(name=n))
 
 
-def test_nic_assure_steps_guards_rhel_nodes_only(monkeypatch, tmp_path):
+def test_nic_assure_steps_guards_rhel_nodes_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """#860: the guard emits an upload + a sudo nic-assure.sh run for each RHEL node
     that declares NICs, passing that node's topology IPs as the expected set — and
     skips Ubuntu nodes (netplan, unaffected) and RHEL nodes with no NICs."""
@@ -590,7 +625,9 @@ def test_nic_assure_steps_guards_rhel_nodes_only(monkeypatch, tmp_path):
     assert all(s.command.cwd == tmp_path / "lab" for s in steps)
 
 
-def test_nic_config_steps_configure_rhel_nodes_only(monkeypatch, tmp_path):
+def test_nic_config_steps_configure_rhel_nodes_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """#866: the NM-native config step emits an upload + a sudo nic-config.sh run for
     each RHEL node that declares NICs, passing that node's topology IPs — and, like the
     guard, skips Ubuntu nodes (netplan, unaffected) and RHEL nodes with no NICs."""
@@ -608,7 +645,9 @@ def test_nic_config_steps_configure_rhel_nodes_only(monkeypatch, tmp_path):
     assert all(s.command.cwd == tmp_path / "lab" for s in steps)
 
 
-def test_provision_configures_then_assures_before_dns(monkeypatch, tmp_path):
+def test_provision_configures_then_assures_before_dns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """#866 + #860: on a RHEL stack the NM-native config step runs first, then the
     assurance guard, then DNS/provision — so every NIC is authoritatively brought up
     (and asserted) before any Ansible-over-net-mgmt play. The guard stays in place as
@@ -642,7 +681,9 @@ def test_provision_configures_then_assures_before_dns(monkeypatch, tmp_path):
     assert "site-rdqm.yml" in steps[6].command.argv
 
 
-def test_observe_build_steps_render_and_playbook(monkeypatch, tmp_path):
+def test_observe_build_steps_render_and_playbook(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -703,7 +744,7 @@ def test_observe_build_steps_render_and_playbook(monkeypatch, tmp_path):
     assert "localhost:3000" not in flat
 
 
-def test_all_vms_includes_svc_and_app(monkeypatch, tmp_path):
+def test_all_vms_includes_svc_and_app(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """all_vms must include svc-sim and app-client for any stack.
 
     svc-sim/app-client live in the shared commons (groups svc/app). Before the
@@ -722,7 +763,7 @@ def test_all_vms_includes_svc_and_app(monkeypatch, tmp_path):
     assert "app-client" in vms, "app-client must be in all_vms (shared commons app group)"
 
 
-def test_all_vms_dedupes_overlap(monkeypatch, tmp_path):
+def test_all_vms_dedupes_overlap(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A host shared between a commons group AND a stack group is listed once.
 
     Exercises both dedup branches: commons groups overlap (obs in two commons
@@ -763,7 +804,7 @@ def test_all_vms_dedupes_overlap(monkeypatch, tmp_path):
     assert targets == ["h1", "obs"]
 
 
-def test_build_states_helper_shape():
+def test_build_states_helper_shape() -> None:
     """build_states is a pure test/fixture helper exported for Task 4 parity."""
     s = build_states(nets={"n": "active"}, domains={"lab_h": "running"}, qm_up=True, observe=False)
     assert s == {
@@ -779,7 +820,7 @@ def test_build_states_helper_shape():
 # [nha_ubuntu_b], so nha-ubuntu-b1 is a DR (site-B) guest the effective-member phases
 # must drop.
 # --------------------------------------------------------------------------- #
-def test_vms_no_dr_brings_up_site_a_only(monkeypatch, tmp_path):
+def test_vms_no_dr_brings_up_site_a_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -789,7 +830,7 @@ def test_vms_no_dr_brings_up_site_a_only(monkeypatch, tmp_path):
     assert "obs" in targets and "svc-sim" in targets  # commons are always included
 
 
-def test_vms_full_brings_up_both_sites(monkeypatch, tmp_path):
+def test_vms_full_brings_up_both_sites(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -797,11 +838,13 @@ def test_vms_full_brings_up_both_sites(monkeypatch, tmp_path):
     assert "nha-ubuntu-b1" in targets  # default keeps the full HADR set
 
 
-def _provision_step(steps):
+def _provision_step(steps: list[CommandStep]) -> CommandStep:
     return next(s for s in steps if s.label.endswith("provision"))
 
 
-def test_provision_no_dr_emits_dr_enabled_false(monkeypatch, tmp_path):
+def test_provision_no_dr_emits_dr_enabled_false(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -815,7 +858,7 @@ def test_provision_no_dr_emits_dr_enabled_false(monkeypatch, tmp_path):
     assert "nha-ubuntu-a1" in limit and "nha-ubuntu-b1" not in limit
 
 
-def test_provision_full_omits_dr_enabled(monkeypatch, tmp_path):
+def test_provision_full_omits_dr_enabled(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -823,7 +866,7 @@ def test_provision_full_omits_dr_enabled(monkeypatch, tmp_path):
     assert not any("dr_enabled" in a for a in _provision_step(steps).command.argv)
 
 
-def test_observe_no_dr_limits_to_site_a(monkeypatch, tmp_path):
+def test_observe_no_dr_limits_to_site_a(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)
     stack = lab_stacks()["nativeha-ubuntu"]
@@ -874,7 +917,7 @@ TOPO_INFRA = (
 )
 
 
-def _seed_infra(tmp_path) -> None:
+def _seed_infra(tmp_path: Path) -> None:
     lab = tmp_path / "lab"
     nets = lab / "networks"
     nets.mkdir(parents=True)
@@ -883,7 +926,7 @@ def _seed_infra(tmp_path) -> None:
         (nets / f"{n}.xml").write_text(NET_XML.format(name=n))
 
 
-def test_boot_order_hoists_infra_to_front(monkeypatch, tmp_path):
+def test_boot_order_hoists_infra_to_front(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """_boot_order leads with the infra/DNS nodes and keeps every other guest in the
     authoritative all_vms (HADR) order behind them — a stable partition (#1164)."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -904,7 +947,9 @@ def test_boot_order_hoists_infra_to_front(monkeypatch, tmp_path):
     assert order[2:] == rest_expected
 
 
-def test_boot_order_unchanged_without_infra_group(monkeypatch, tmp_path):
+def test_boot_order_unchanged_without_infra_group(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A topology with no infra group (empty hoist set) returns all_vms unchanged."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed(tmp_path)  # base fixture: no infra group
@@ -914,7 +959,7 @@ def test_boot_order_unchanged_without_infra_group(monkeypatch, tmp_path):
     assert _boot_order(stack) == all_vms(stack)
 
 
-def test_vms_build_steps_boot_infra_first(monkeypatch, tmp_path):
+def test_vms_build_steps_boot_infra_first(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The built vagrant-up batches boot the infra nodes before their dependents."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_infra(tmp_path)
@@ -924,7 +969,9 @@ def test_vms_build_steps_boot_infra_first(monkeypatch, tmp_path):
     assert targets.index("infra-client") < targets.index("nha-ubuntu-a1")
 
 
-def test_vms_build_steps_attach_bounded_boot_retry(monkeypatch, tmp_path):
+def test_vms_build_steps_attach_bounded_boot_retry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Every vagrant-up batch step carries the bounded _BOOT_RETRY policy (#1164) so a
     transient IP-lease timeout retries instead of aborting the bootstrap."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -942,7 +989,9 @@ def test_vms_build_steps_attach_bounded_boot_retry(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # perf phase tagging (#1205)
 # --------------------------------------------------------------------------- #
-def test_every_phase_tags_its_steps_with_its_own_name(monkeypatch, tmp_path):
+def test_every_phase_tags_its_steps_with_its_own_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """#1205: each Phase.build_steps stamps `phase=<its name>` on every CommandStep it
     emits, so the perf report groups timings by phase (net/vms/provision/observe)."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -954,7 +1003,9 @@ def test_every_phase_tags_its_steps_with_its_own_name(monkeypatch, tmp_path):
         assert {s.phase for s in steps} == {phase.name}, phase.name
 
 
-def test_provision_tags_the_rhel_nic_pass_steps_too(monkeypatch, tmp_path):
+def test_provision_tags_the_rhel_nic_pass_steps_too(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """#1205: the RHEL NIC-config/assure steps are provision steps in the perf report."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_rhel(tmp_path)

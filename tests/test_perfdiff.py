@@ -10,7 +10,7 @@ never fatal; a malformed report or unreadable file fails loud.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from typer.testing import CliRunner
@@ -19,6 +19,10 @@ from mqlab import cli, perfdiff
 from mqlab.perf import PerfRecord
 from mqlab.perfdiff import PerfDiffError, diff, load
 from mqlab.perfsampler import GuestSample, LocalSample
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def _record(stack: str, phases: dict[str, float], milestones: dict[str, float]) -> dict[str, Any]:
@@ -48,7 +52,7 @@ def _macos_vs_cloud() -> tuple[dict[str, Any], dict[str, Any]]:
 # --- the plan's Step 1 acceptance -----------------------------------------------------
 
 
-def test_observe_delta_ratio_and_dominant_divergence():
+def test_observe_delta_ratio_and_dominant_divergence() -> None:
     a, b = _macos_vs_cloud()
     report = diff(a, b)
     observe = next(p for p in report.phases if p.name == "observe")
@@ -60,7 +64,7 @@ def test_observe_delta_ratio_and_dominant_divergence():
     assert report.dominant.name == "observe"
 
 
-def test_milestone_present_on_one_side_only_is_tolerated():
+def test_milestone_present_on_one_side_only_is_tolerated() -> None:
     a, b = _macos_vs_cloud()
     report = diff(a, b)
     by_name = {m.name: m for m in report.milestones}
@@ -75,7 +79,7 @@ def test_milestone_present_on_one_side_only_is_tolerated():
     assert "only_on_b" in text
 
 
-def test_render_is_a_table_with_no_verdict():
+def test_render_is_a_table_with_no_verdict() -> None:
     a, b = _macos_vs_cloud()
     text = diff(a, b).render(label_a="mac.json", label_b="cloud.json")
     assert "A = mac.json" in text
@@ -89,7 +93,7 @@ def test_render_is_a_table_with_no_verdict():
 # --- phases ---------------------------------------------------------------------------
 
 
-def test_phase_on_one_side_only_has_no_delta_and_is_not_dominant():
+def test_phase_on_one_side_only_has_no_delta_and_is_not_dominant() -> None:
     a = _record("s", {"vms": 10.0, "observe": 5000.0}, {})
     b = _record("s", {"vms": 4.0}, {})
     report = diff(a, b)
@@ -101,13 +105,13 @@ def test_phase_on_one_side_only_has_no_delta_and_is_not_dominant():
     assert "observe" in report.render()
 
 
-def test_phase_only_on_b_is_listed_after_a_phases():
+def test_phase_only_on_b_is_listed_after_a_phases() -> None:
     a = _record("s", {"vms": 10.0}, {})
     b = _record("s", {"net": 1.0, "vms": 4.0}, {})
     assert [p.name for p in diff(a, b).phases] == ["vms", "net"]
 
 
-def test_prereq_phases_diff_against_a_report_that_predates_them():
+def test_prereq_phases_diff_against_a_report_that_predates_them() -> None:
     # #1248 adds `prereq:<phase>` phases. A newer report (A) diffs against an older one
     # (B) without them: they are listed with `—` for B, never dominant, never an error.
     a = _record(
@@ -128,14 +132,14 @@ def test_prereq_phases_diff_against_a_report_that_predates_them():
     assert "prereq:vms" in rendered
 
 
-def test_identical_reports_have_no_dominant_divergence():
+def test_identical_reports_have_no_dominant_divergence() -> None:
     a = _record("s", {"vms": 10.0}, {})
     report = diff(a, a)
     assert report.dominant is None
     assert "Dominant divergence: none" in report.render()
 
 
-def test_zero_b_seconds_gives_no_ratio():
+def test_zero_b_seconds_gives_no_ratio() -> None:
     a = _record("s", {"vms": 10.0}, {})
     b = _record("s", {"vms": 0.0}, {})
     phase = diff(a, b).phases[0]
@@ -143,7 +147,7 @@ def test_zero_b_seconds_gives_no_ratio():
     assert phase.ratio is None
 
 
-def test_retries_are_carried_per_side_and_unphased_is_labelled():
+def test_retries_are_carried_per_side_and_unphased_is_labelled() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.add_step(phase="", label="x", seconds=3.0, retries=2)
     a: dict[str, Any] = json.loads(rec.to_json())
@@ -153,7 +157,7 @@ def test_retries_are_carried_per_side_and_unphased_is_labelled():
     assert "(unphased)" in report.render()
 
 
-def test_retries_absent_on_one_side_is_none():
+def test_retries_absent_on_one_side_is_none() -> None:
     a = _record("s", {"vms": 10.0}, {})
     b = _record("s", {}, {})
     phase = diff(a, b).phases[0]
@@ -161,14 +165,14 @@ def test_retries_absent_on_one_side_is_none():
     assert phase.b_retries is None
 
 
-def test_stack_mismatch_is_noted_not_fatal():
+def test_stack_mismatch_is_noted_not_fatal() -> None:
     a = _record("nativeha-ubuntu", {"vms": 1.0}, {})
     b = _record("rdqm-rhel", {"vms": 1.0}, {})
     report = diff(a, b)
     assert any("stacks differ" in n for n in report.notes)
 
 
-def test_record_notes_are_surfaced_per_side():
+def test_record_notes_are_surfaced_per_side() -> None:
     a = _record("s", {}, {})
     a["notes"] = ["sample unavailable: obs"]
     report = diff(a, _record("s", {}, {}))
@@ -177,7 +181,7 @@ def test_record_notes_are_surfaced_per_side():
     assert "sample unavailable: obs" in report.render()
 
 
-def test_empty_reports_render():
+def test_empty_reports_render() -> None:
     text = diff(_record("s", {}, {}), _record("s", {}, {})).render()
     assert "(no phases)" in text
     assert "(no milestones)" in text
@@ -204,7 +208,7 @@ def test_empty_reports_render():
         (lambda r: r.update(notes=[1]), "'notes'"),
     ],
 )
-def test_malformed_report_raises(mutate, fragment):
+def test_malformed_report_raises(mutate: Callable[[dict[str, Any]], None], fragment: str) -> None:
     good = _record("s", {"vms": 1.0}, {})
     bad = _record("s", {"vms": 1.0}, {})
     mutate(bad)
@@ -213,13 +217,13 @@ def test_malformed_report_raises(mutate, fragment):
     assert fragment in str(exc.value)
 
 
-def test_non_mapping_report_raises():
+def test_non_mapping_report_raises() -> None:
     not_a_mapping: Any = []
     with pytest.raises(PerfDiffError, match="report A"):
         diff(not_a_mapping, _record("s", {}, {}))
 
 
-def test_missing_optional_stack_and_notes_are_tolerated():
+def test_missing_optional_stack_and_notes_are_tolerated() -> None:
     a = _record("s", {"vms": 1.0}, {})
     del a["stack"], a["notes"]
     report = diff(a, a)
@@ -239,7 +243,7 @@ def _predates_sampler(rec: dict[str, Any]) -> dict[str, Any]:
     return rec
 
 
-def test_missing_samples_is_noted_on_each_side():
+def test_missing_samples_is_noted_on_each_side() -> None:
     a, b = _macos_vs_cloud()
     report = diff(_predates_sampler(a), _predates_sampler(b))
     assert report.steal_a is None
@@ -252,7 +256,7 @@ def _sample(guests: dict[str, Any]) -> dict[str, Any]:
     return {"t": 0.0, "host_cpu": 50.0, "host_iowait": 5.0, "guests": guests}
 
 
-def test_top_steal_contributors_by_mean_steal():
+def test_top_steal_contributors_by_mean_steal() -> None:
     a, b = _macos_vs_cloud()
     a["samples"] = [
         _sample({"obs": {"steal_pct": 40.0}, "qm1": {"steal": 10.0}, "app": 2.0}),
@@ -271,7 +275,7 @@ def test_top_steal_contributors_by_mean_steal():
     assert "30.0%" in text
 
 
-def test_steal_contributors_are_capped_and_tie_broken_by_name():
+def test_steal_contributors_are_capped_and_tie_broken_by_name() -> None:
     rec = _record("s", {}, {})
     rec["samples"] = [_sample({f"g{i}": 1.0 for i in range(perfdiff.TOP_STEAL + 2)})]
     report = diff(rec, rec)
@@ -280,7 +284,7 @@ def test_steal_contributors_are_capped_and_tie_broken_by_name():
     assert report.steal_a[0].guest == "g0"
 
 
-def test_unreadable_sample_entries_are_skipped_and_noted():
+def test_unreadable_sample_entries_are_skipped_and_noted() -> None:
     rec = _record("s", {}, {})
     rec["samples"] = [
         "garbage",
@@ -293,7 +297,7 @@ def test_unreadable_sample_entries_are_skipped_and_noted():
     assert any("A: 4 sample entr(y/ies)" in n for n in report.notes)
 
 
-def test_samples_not_a_list_is_noted():
+def test_samples_not_a_list_is_noted() -> None:
     rec = _record("s", {}, {})
     rec["samples"] = {"oops": 1}
     report = diff(rec, _record("s", {}, {}))
@@ -301,7 +305,7 @@ def test_samples_not_a_list_is_noted():
     assert any("A: 'samples' is not a list" in n for n in report.notes)
 
 
-def test_empty_samples_is_noted_and_renders_none():
+def test_empty_samples_is_noted_and_renders_none() -> None:
     rec = _record("s", {}, {})
     rec["samples"] = []
     report = diff(rec, rec)
@@ -310,7 +314,7 @@ def test_empty_samples_is_noted_and_renders_none():
     assert "(no readable steal samples)" in report.render()
 
 
-def test_current_format_record_with_no_samples_gives_empty_contributors():
+def test_current_format_record_with_no_samples_gives_empty_contributors() -> None:
     """A real post-#1203 PerfRecord that sampled nothing emits `samples: []`."""
     a, b = _macos_vs_cloud()
     assert a["samples"] == []
@@ -322,7 +326,7 @@ def test_current_format_record_with_no_samples_gives_empty_contributors():
     assert not any("no host-contention samples" in n for n in report.notes)
 
 
-def test_genuine_sampler_output_is_read_and_baselines_are_not_unreadable():
+def test_genuine_sampler_output_is_read_and_baselines_are_not_unreadable() -> None:
     """Feed PerfRecord.add_sample output (the real #1203 shape) through diff()."""
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.add_sample(0.0, None, None, {"obs": GuestSample(None), "qm1": GuestSample(None)})
@@ -342,7 +346,7 @@ def test_genuine_sampler_output_is_read_and_baselines_are_not_unreadable():
 # --- #1215: failed steps + the host/Vergil-VM means ------------------------------------
 
 
-def test_failed_steps_are_counted_per_side_and_flagged_in_the_table():
+def test_failed_steps_are_counted_per_side_and_flagged_in_the_table() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.step("observe", "render targets", 0.5, 0)
     rec.step("observe", "site-obs", 584.0, 0, ok=False)
@@ -357,12 +361,12 @@ def test_failed_steps_are_counted_per_side_and_flagged_in_the_table():
     assert row.endswith("0/0  FAILED steps A/B 1/0")
 
 
-def test_no_failed_steps_leaves_the_row_unflagged():
+def test_no_failed_steps_leaves_the_row_unflagged() -> None:
     a, b = _macos_vs_cloud()
     assert "FAILED" not in diff(a, b).render()
 
 
-def test_host_and_vergil_vm_means_per_side():
+def test_host_and_vergil_vm_means_per_side() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     local = LocalSample(steal_pct=None, busy_pct=None, iowait_pct=None)
     rec.add_sample(0.0, 80.0, 10.0, {}, 8, local=local)  # baseline self reading
@@ -384,7 +388,7 @@ def test_host_and_vergil_vm_means_per_side():
     assert "B host means: n/a (no samples)" in text
 
 
-def test_a_pre_1215_report_has_no_self_readings():
+def test_a_pre_1215_report_has_no_self_readings() -> None:
     rec = _record("s", {}, {})
     rec["samples"] = [{"t": 0.0, "host": {"cpu": 5.0, "iowait": 0.5, "cpus": 24}, "guests": {}}]
     report = diff(rec, rec)
@@ -393,7 +397,7 @@ def test_a_pre_1215_report_has_no_self_readings():
     assert "self_steal —" in report.render()
 
 
-def test_samples_without_a_host_mapping_are_skipped_and_noted():
+def test_samples_without_a_host_mapping_are_skipped_and_noted() -> None:
     rec = _record("s", {}, {})
     rec["samples"] = ["garbage", {"t": 1.0, "host": {"cpu": 4.0}}]
     report = diff(rec, _record("s", {}, {}))
@@ -405,25 +409,25 @@ def test_samples_without_a_host_mapping_are_skipped_and_noted():
 # --- load() ----------------------------------------------------------------------------
 
 
-def test_load_reads_a_perf_json(tmp_path):
+def test_load_reads_a_perf_json(tmp_path: Path) -> None:
     path = tmp_path / "perf.json"
     path.write_text(json.dumps(_record("s", {"vms": 1.0}, {})))
     assert load(path)["stack"] == "s"
 
 
-def test_load_missing_file_fails_loud(tmp_path):
+def test_load_missing_file_fails_loud(tmp_path: Path) -> None:
     with pytest.raises(PerfDiffError, match="cannot read perf report"):
         load(tmp_path / "nope.json")
 
 
-def test_load_invalid_json_fails_loud(tmp_path):
+def test_load_invalid_json_fails_loud(tmp_path: Path) -> None:
     path = tmp_path / "bad.json"
     path.write_text("{not json")
     with pytest.raises(PerfDiffError, match="not valid JSON"):
         load(path)
 
 
-def test_load_non_object_json_fails_loud(tmp_path):
+def test_load_non_object_json_fails_loud(tmp_path: Path) -> None:
     path = tmp_path / "list.json"
     path.write_text("[1, 2]")
     with pytest.raises(PerfDiffError, match="JSON object"):
@@ -433,7 +437,7 @@ def test_load_non_object_json_fails_loud(tmp_path):
 # --- CLI: mqlab perf diff --------------------------------------------------------------
 
 
-def _write_pair(tmp_path) -> tuple[str, str]:
+def _write_pair(tmp_path: Path) -> tuple[str, str]:
     a, b = _macos_vs_cloud()
     pa, pb = tmp_path / "a.json", tmp_path / "b.json"
     pa.write_text(json.dumps(a))
@@ -441,7 +445,7 @@ def _write_pair(tmp_path) -> tuple[str, str]:
     return str(pa), str(pb)
 
 
-def test_cli_perf_diff_prints_the_table(tmp_path):
+def test_cli_perf_diff_prints_the_table(tmp_path: Path) -> None:
     pa, pb = _write_pair(tmp_path)
     result = CliRunner().invoke(cli.app, ["perf", "diff", pa, pb])
     assert result.exit_code == 0, result.output
@@ -449,7 +453,7 @@ def test_cli_perf_diff_prints_the_table(tmp_path):
     assert f"A = {pa}" in result.output
 
 
-def test_cli_perf_diff_missing_file_exits_2_naming_the_command(tmp_path):
+def test_cli_perf_diff_missing_file_exits_2_naming_the_command(tmp_path: Path) -> None:
     pa, _ = _write_pair(tmp_path)
     missing = str(tmp_path / "missing.json")
     result = CliRunner().invoke(cli.app, ["perf", "diff", pa, missing])
@@ -458,7 +462,7 @@ def test_cli_perf_diff_missing_file_exits_2_naming_the_command(tmp_path):
     assert "cannot read perf report" in result.output
 
 
-def test_cli_perf_diff_malformed_report_exits_2(tmp_path):
+def test_cli_perf_diff_malformed_report_exits_2(tmp_path: Path) -> None:
     pa, pb = _write_pair(tmp_path)
     (tmp_path / "b.json").write_text(json.dumps({"stack": "s"}))
     result = CliRunner().invoke(cli.app, ["perf", "diff", pa, pb])

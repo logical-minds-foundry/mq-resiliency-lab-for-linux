@@ -11,7 +11,7 @@ import io
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Never, cast
 
 import pytest
 from rich.console import Console
@@ -35,6 +35,7 @@ from mqlab.runner import Command
 
 if TYPE_CHECKING:
     from mqlab.perfsampler import Sampler
+    from tests.fakes import FakeSampleSource
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -91,7 +92,7 @@ def _vms_step(label: str, *guests: str, serial: bool = False) -> CommandStep:
 
 
 @pytest.fixture
-def runs(monkeypatch, tmp_path):
+def runs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     return tmp_path / "build" / "state" / "runs"
 
@@ -103,7 +104,7 @@ def _report(runs: Path, ts: str = "20260930T000000Z") -> dict:
 # --------------------------------------------------------------------------- #
 # pins: phase names + the ansible readiness task names
 # --------------------------------------------------------------------------- #
-def test_phase_literals_match_the_phase_registry():
+def test_phase_literals_match_the_phase_registry() -> None:
     assert (perfrun._VMS, perfrun._OBSERVE) == (phases.VMS, phases.OBSERVE)
     assert {phases.VMS, phases.OBSERVE} <= {p.name for p in phases.PHASES}
     # The pre-flight is reported as a phase but is never a resumable PHASES entry.
@@ -111,7 +112,7 @@ def test_phase_literals_match_the_phase_registry():
 
 
 @pytest.mark.parametrize("milestone", sorted(READINESS_TASKS))
-def test_readiness_task_names_exist_in_their_roles(milestone):
+def test_readiness_task_names_exist_in_their_roles(milestone: str) -> None:
     """Each milestone's task must exist verbatim in its role's configure tasks — a rename
     fails here, loudly, instead of silently dropping the milestone from every report."""
     role, _, name = READINESS_TASKS[milestone].partition(" : ")
@@ -119,11 +120,11 @@ def test_readiness_task_names_exist_in_their_roles(milestone):
     assert re.search(rf"^- name: {re.escape(name)}$", tasks, re.MULTILINE), milestone
 
 
-def test_report_path_is_under_the_runs_dir(runs):
+def test_report_path_is_under_the_runs_dir(runs: Path) -> None:
     assert report_path("20260930T000000Z") == runs / "perf-20260930T000000Z.json"
 
 
-def test_default_source_is_the_lab_source_over_the_topology():
+def test_default_source_is_the_lab_source_over_the_topology() -> None:
     src = _real_default_source({"nodes": {"obs": {"nics": {"net-mgmt": "10.50.0.2"}}}})
     assert isinstance(src, RealSource)  # construction only — no probe is run
     assert src.addresses == {"obs": "10.50.0.2"}
@@ -132,7 +133,7 @@ def test_default_source_is_the_lab_source_over_the_topology():
 # --------------------------------------------------------------------------- #
 # ansible_task_outcomes — the profile_tasks parser
 # --------------------------------------------------------------------------- #
-def test_outcomes_time_each_wait_from_its_start_to_the_next_timing_line():
+def test_outcomes_time_each_wait_from_its_start_to_the_next_timing_line() -> None:
     out = ansible_task_outcomes(OBSERVE_OK, READINESS_TASKS.values())
     assert out[OS_TASK].seconds == pytest.approx(20 * 60 + 41.136)
     assert out[DP_TASK].seconds == pytest.approx(8.440)  # closed by a handler's timing
@@ -140,7 +141,7 @@ def test_outcomes_time_each_wait_from_its_start_to_the_next_timing_line():
     assert all(o.ok and not o.failed for o in out.values())
 
 
-def test_outcomes_record_a_fatal_and_an_unfinished_task_and_ignore_repeats():
+def test_outcomes_record_a_fatal_and_an_unfinished_task_and_ignore_repeats() -> None:
     lines = [
         f"TASK [{OS_TASK}] ***",
         _timing("0:00:01.000", "0:00:01.000"),
@@ -161,7 +162,7 @@ def test_outcomes_record_a_fatal_and_an_unfinished_task_and_ignore_repeats():
     assert DB_TASK not in out  # never started
 
 
-def test_outcomes_ignore_timing_lines_with_no_banner_and_unnamed_tasks():
+def test_outcomes_ignore_timing_lines_with_no_banner_and_unnamed_tasks() -> None:
     lines = [_timing("0:00:01.000", "0:00:01.000"), "TASK [other] ***", _timing("0:0", "x")]
     assert ansible_task_outcomes(lines, READINESS_TASKS.values()) == {}
 
@@ -169,7 +170,7 @@ def test_outcomes_ignore_timing_lines_with_no_banner_and_unnamed_tasks():
 # --------------------------------------------------------------------------- #
 # vagrant_up_batches
 # --------------------------------------------------------------------------- #
-def test_batches_map_each_vagrant_up_label_to_its_guests_dropping_flags():
+def test_batches_map_each_vagrant_up_label_to_its_guests_dropping_flags() -> None:
     steps = [
         _vms_step("s vms up [1/2]", "rdqm-a1", "obs", serial=True),
         _vms_step("s vms up [2/2]", "app-client"),
@@ -185,8 +186,8 @@ def test_batches_map_each_vagrant_up_label_to_its_guests_dropping_flags():
 # BootstrapPerf.start — the sampler
 # --------------------------------------------------------------------------- #
 def test_start_samples_every_guest_immediately_with_the_record_as_t_origin(
-    monkeypatch, tmp_path, fake_perf_source
-):
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_perf_source: FakeSampleSource
+) -> None:
     monkeypatch.setattr(perfrun.topology, "load", lambda: {})
     clock = iter([1000.0, 1004.0])
     perf = BootstrapPerf.start(
@@ -202,7 +203,9 @@ def test_start_samples_every_guest_immediately_with_the_record_as_t_origin(
     assert sorted(fake_perf_source.probed) == ["a", "b"]
 
 
-def test_start_notes_and_warns_when_the_sampler_cannot_start(monkeypatch):
+def test_start_notes_and_warns_when_the_sampler_cannot_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     def boom() -> list[str]:
         raise LookupError("no such stack")
 
@@ -218,7 +221,7 @@ def test_start_notes_and_warns_when_the_sampler_cannot_start(monkeypatch):
 # --------------------------------------------------------------------------- #
 # register_phase / outcome / finish
 # --------------------------------------------------------------------------- #
-def test_register_phase_degrades_on_a_malformed_step():
+def test_register_phase_degrades_on_a_malformed_step() -> None:
     renderer, buf = _renderer()
     perf = _perf(renderer)
     perf.register_phase("vms", cast("list[CommandStep]", [object()]))
@@ -226,7 +229,9 @@ def test_register_phase_degrades_on_a_malformed_step():
     assert "perf: WARNING" in buf.getvalue()
 
 
-def test_finish_attributes_each_batch_time_and_retries_to_every_vm_in_it(runs, tmp_path):
+def test_finish_attributes_each_batch_time_and_retries_to_every_vm_in_it(
+    runs: Path, tmp_path: Path
+) -> None:
     perf = _perf()
     batch1 = _vms_step("s vms up [1/3]", "rdqm-a1", "rdqm-a2", serial=True)
     batch2 = _vms_step("s vms up [2/3]", "obs")
@@ -251,7 +256,7 @@ def test_finish_attributes_each_batch_time_and_retries_to_every_vm_in_it(runs, t
     assert not any("readiness" in n or "opensearch" in n for n in notes)  # observe never ran
 
 
-def test_a_failed_vms_batch_is_not_attributed_as_a_boot(runs, tmp_path):
+def test_a_failed_vms_batch_is_not_attributed_as_a_boot(runs: Path, tmp_path: Path) -> None:
     """#1215: the failed batch's step is now recorded (ok=False) — it must not become a
     boot:<vm> milestone, and its VMs are reported untimed."""
     perf = _perf()
@@ -270,7 +275,7 @@ def test_a_failed_vms_batch_is_not_attributed_as_a_boot(runs, tmp_path):
 # --------------------------------------------------------------------------- #
 # preflight (#1215) — the pre-flight calls on the perf clock
 # --------------------------------------------------------------------------- #
-def test_preflight_times_the_call_and_passes_its_result_through():
+def test_preflight_times_the_call_and_passes_its_result_through() -> None:
     perf = _perf()
     clock = iter([10.0, 250.5])
     assert perf.preflight("probe lab state", lambda: {"ok": 1}, now=lambda: next(clock)) == {
@@ -286,7 +291,7 @@ def test_preflight_times_the_call_and_passes_its_result_through():
     )
 
 
-def test_timed_records_the_call_under_the_given_phase():
+def test_timed_records_the_call_under_the_given_phase() -> None:
     # #1248: the prereq ensures are timed as steps of their own `prereq:<phase>` phase.
     perf = _perf()
     clock = iter([5.0, 12.5])
@@ -302,7 +307,7 @@ def test_timed_records_the_call_under_the_given_phase():
     )
 
 
-def test_preflight_records_a_raising_call_as_failed_and_reraises():
+def test_preflight_records_a_raising_call_as_failed_and_reraises() -> None:
     perf = _perf()
     clock = iter([0.0, 3.0])
 
@@ -315,7 +320,9 @@ def test_preflight_records_a_raising_call_as_failed_and_reraises():
     assert (step.seconds, step.ok) == (3.0, False)
 
 
-def test_preflight_timing_failure_is_a_warning_never_a_run_failure(monkeypatch):
+def test_preflight_timing_failure_is_a_warning_never_a_run_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     renderer, buf = _renderer()
     perf = _perf(renderer)
 
@@ -328,14 +335,14 @@ def test_preflight_timing_failure_is_a_warning_never_a_run_failure(monkeypatch):
     assert "perf: WARNING" in buf.getvalue()
 
 
-def test_nothing_to_do_is_the_reported_outcome(runs, tmp_path):
+def test_nothing_to_do_is_the_reported_outcome(runs: Path, tmp_path: Path) -> None:
     perf = _perf()
     perf.nothing_to_do()
     perf.finish(tmp_path / "absent.log", "20260930T000000Z")
     assert "bootstrap: already satisfied — nothing to do" in _report(runs)["notes"]
 
 
-def test_finish_with_no_timed_batch_notes_only_the_gap(runs, tmp_path):
+def test_finish_with_no_timed_batch_notes_only_the_gap(runs: Path, tmp_path: Path) -> None:
     perf = _perf()
     perf.register_phase("vms", [_vms_step("s vms up", "obs")])
     perf.finish(tmp_path / "absent.log", "20260930T000000Z")
@@ -345,7 +352,9 @@ def test_finish_with_no_timed_batch_notes_only_the_gap(runs, tmp_path):
     assert "bootstrap did not complete (stopped outside a step; see transcript)" in notes
 
 
-def test_finish_derives_readiness_milestones_from_the_transcript(runs, tmp_path):
+def test_finish_derives_readiness_milestones_from_the_transcript(
+    runs: Path, tmp_path: Path
+) -> None:
     transcript = tmp_path / "t.log"
     transcript.write_text("\n".join(OBSERVE_OK) + "\n")
     renderer, buf = _renderer()
@@ -368,7 +377,7 @@ def test_finish_derives_readiness_milestones_from_the_transcript(runs, tmp_path)
     assert f"perf report -> {runs / 'perf-20260930T000000Z.json'}" in out
 
 
-def test_finish_notes_each_readiness_wait_that_was_not_reached(runs, tmp_path):
+def test_finish_notes_each_readiness_wait_that_was_not_reached(runs: Path, tmp_path: Path) -> None:
     transcript = tmp_path / "t.log"
     lines = [
         f"TASK [{OS_TASK}] ***",
@@ -392,12 +401,14 @@ def test_finish_notes_each_readiness_wait_that_was_not_reached(runs, tmp_path):
     assert f"dashboards_ready: not observed — task {DB_TASK!r} never started" in notes
 
 
-def test_finish_degrades_every_perf_failure_to_a_warning_and_a_note(monkeypatch, runs, tmp_path):
+def test_finish_degrades_every_perf_failure_to_a_warning_and_a_note(
+    monkeypatch: pytest.MonkeyPatch, runs: Path, tmp_path: Path
+) -> None:
     class BadSampler:
         def stop(self) -> None:
             raise RuntimeError("join hung")
 
-    def boom(*_a, **_k):
+    def boom(*_a: object, **_k: object) -> Never:
         raise ValueError("bad")
 
     renderer, buf = _renderer()
@@ -415,7 +426,9 @@ def test_finish_degrades_every_perf_failure_to_a_warning_and_a_note(monkeypatch,
     assert buf.getvalue().count("perf: WARNING") == 4
 
 
-def test_finish_warns_loudly_when_the_report_cannot_be_written(monkeypatch, tmp_path):
+def test_finish_warns_loudly_when_the_report_cannot_be_written(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     def unwritable(ts: str) -> Path:
         raise PermissionError(f"read-only runs dir for {ts}")
 

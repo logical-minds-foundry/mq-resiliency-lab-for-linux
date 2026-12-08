@@ -6,7 +6,7 @@ from mqlab.perf import NullSink, PerfRecord, PerfSink
 from mqlab.perfsampler import GuestSample, LocalSample
 
 
-def test_perf_record_collects_steps_and_serialises():
+def test_perf_record_collects_steps_and_serialises() -> None:
     rec = PerfRecord(stack="nativeha-ubuntu", started_at=1000.0)
     rec.add_step(phase="vms", label="vms up [1/3]", seconds=154.95, retries=0)
     rec.add_step(phase="vms", label="vms up [3/3]", seconds=310.0, retries=2)
@@ -20,7 +20,7 @@ def test_perf_record_collects_steps_and_serialises():
     assert "opensearch_green" in rec.human_summary()
 
 
-def test_perf_record_keeps_per_step_detail_in_phase_first_seen_order():
+def test_perf_record_keeps_per_step_detail_in_phase_first_seen_order() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.add_step(phase="net", label="networks up", seconds=1.5, retries=0)
     rec.add_step(phase="vms", label="vms up [1/2]", seconds=10.0, retries=1)
@@ -39,7 +39,7 @@ def test_perf_record_keeps_per_step_detail_in_phase_first_seen_order():
     assert rec.to_json() == rec.to_json()
 
 
-def test_perf_record_is_a_perf_sink():
+def test_perf_record_is_a_perf_sink() -> None:
     """A PerfRecord can be handed straight to run_steps as its sink (Task 3)."""
     rec = PerfRecord(stack="s", started_at=0.0)
     sink: PerfSink = rec
@@ -53,7 +53,7 @@ def test_perf_record_is_a_perf_sink():
     }
 
 
-def test_a_failed_step_is_kept_marked_and_counted_in_its_phase():
+def test_a_failed_step_is_kept_marked_and_counted_in_its_phase() -> None:
     """#1215: the failing step's time is IN the phase total, marked ok=false, and the
     phase counts it — in the JSON and the human summary."""
     rec = PerfRecord(stack="s", started_at=0.0)
@@ -74,7 +74,7 @@ def test_a_failed_step_is_kept_marked_and_counted_in_its_phase():
     assert "2 step(s), 1 retr(y/ies), 1 FAILED" in line
 
 
-def test_human_summary_lists_unphased_steps_and_notes():
+def test_human_summary_lists_unphased_steps_and_notes() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.add_step(phase="", label="legacy step", seconds=3.0, retries=0)
     rec.notes.append("guest rdqm-a1: steal sample unavailable (ssh timeout)")
@@ -87,20 +87,20 @@ def test_human_summary_lists_unphased_steps_and_notes():
     ]
 
 
-def test_human_summary_of_an_empty_record_says_so():
+def test_human_summary_of_an_empty_record_says_so() -> None:
     summary = PerfRecord(stack="s", started_at=0.0).human_summary()
     assert "no steps recorded" in summary
     assert "Milestones" not in summary
     assert "Notes" not in summary
 
 
-def test_null_sink_accepts_and_discards():
+def test_null_sink_accepts_and_discards() -> None:
     sink: PerfSink = NullSink()
     assert sink.step("vms", "vms up", 1.0, 0) is None
     assert sink.step("vms", "vms up", 1.0, 0, ok=False) is None
 
 
-def test_note_appends_to_notes_in_order():
+def test_note_appends_to_notes_in_order() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.note("first")
     rec.note("second")
@@ -108,7 +108,7 @@ def test_note_appends_to_notes_in_order():
     assert json.loads(rec.to_json())["notes"] == ["first", "second"]
 
 
-def test_add_sample_serialises_after_the_existing_keys():
+def test_add_sample_serialises_after_the_existing_keys() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.add_sample(
         15.0,
@@ -176,7 +176,7 @@ def test_add_sample_serialises_after_the_existing_keys():
     ]
 
 
-def test_add_sample_copies_the_guest_map():
+def test_add_sample_copies_the_guest_map() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     guests = {"obs": GuestSample(steal_pct=1.0)}
     rec.add_sample(1.0, host_cpu=1.0, host_iowait=0.0, guests=guests)
@@ -184,7 +184,7 @@ def test_add_sample_copies_the_guest_map():
     assert list(json.loads(rec.to_json())["samples"][0]["guests"]) == ["obs"]
 
 
-def test_human_summary_renders_peak_and_mean_steal_per_guest_and_host_load():
+def test_human_summary_renders_peak_and_mean_steal_per_guest_and_host_load() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.add_sample(
         15.0, host_cpu=10.0, host_iowait=1.0, guests={"obs": GuestSample(steal_pct=None)}
@@ -213,7 +213,7 @@ def test_human_summary_renders_peak_and_mean_steal_per_guest_and_host_load():
     assert "no reading" in qm
 
 
-def test_human_summary_renders_vergil_vm_and_guest_busy_iowait_load():
+def test_human_summary_renders_vergil_vm_and_guest_busy_iowait_load() -> None:
     """#1215: the Vergil VM's own steal/busy/iowait and each guest's busy/iowait/load1
     appear as mean/peak lines; load is unitless (0.01), percentages 0.1%."""
     rec = PerfRecord(stack="s", started_at=0.0)
@@ -245,12 +245,12 @@ def test_human_summary_renders_vergil_vm_and_guest_busy_iowait_load():
     assert "mean 2.75  peak 4.50  (2 reading(s))" in line("load1 obs")
 
 
-def test_human_summary_without_any_host_reading_says_so():
+def test_human_summary_without_any_host_reading_says_so() -> None:
     rec = PerfRecord(stack="s", started_at=0.0)
     rec.add_sample(15.0, host_cpu=None, host_iowait=None, guests={})
     lines = rec.human_summary().splitlines()
     assert "no reading" in next(ln for ln in lines if "host cpu" in ln)
 
 
-def test_human_summary_omits_samples_section_when_none_taken():
+def test_human_summary_omits_samples_section_when_none_taken() -> None:
     assert "Samples" not in PerfRecord(stack="s", started_at=0.0).human_summary()
