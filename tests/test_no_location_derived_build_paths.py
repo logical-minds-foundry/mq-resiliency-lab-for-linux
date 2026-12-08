@@ -91,7 +91,7 @@ def _consumers() -> list[Path]:
         "inventory = ../build/work/inventory.ini",
     ],
 )
-def test_guard_flags_location_derived_paths(line: str):
+def test_guard_flags_location_derived_paths(line: str) -> None:
     assert joined_build_paths(line) == [(1, line.strip())]
 
 
@@ -108,11 +108,11 @@ def test_guard_flags_location_derived_paths(line: str):
         'if [ -s "$stage/build-requirements.txt" ]; then',
     ],
 )
-def test_guard_ignores_authority_reads_prose_and_comments(line: str):
+def test_guard_ignores_authority_reads_prose_and_comments(line: str) -> None:
     assert joined_build_paths(line) == []
 
 
-def test_no_consumer_derives_a_build_path_from_its_location():
+def test_no_consumer_derives_a_build_path_from_its_location() -> None:
     offenders = []
     for path in _consumers():
         rel = path.relative_to(_REPO).as_posix()
@@ -126,12 +126,12 @@ def test_no_consumer_derives_a_build_path_from_its_location():
 
 
 @pytest.mark.parametrize("rel", sorted(ALLOWED))
-def test_every_allowed_exception_is_still_needed(rel: str):
+def test_every_allowed_exception_is_still_needed(rel: str) -> None:
     # A stale allowance would silently exempt a file that later regresses.
     assert joined_build_paths((_REPO / rel).read_text()), f"{rel} no longer needs ALLOWED"
 
 
-def test_ansible_buckets_resolve_through_the_authority():
+def test_ansible_buckets_resolve_through_the_authority() -> None:
     text = (_REPO / "ansible" / "group_vars" / "all" / "buckets.yml").read_text()
     for bucket in ("cache", "state", "work", "temp"):
         env = f"lookup('ansible.builtin.env', 'MQLAB_{bucket.upper()}_DIR')"
@@ -139,7 +139,7 @@ def test_ansible_buckets_resolve_through_the_authority():
         assert f'mqlab_{bucket}_dir: "{{{{ {env} or {pipe} }}}}"' in text
 
 
-def test_vagrantfile_reads_the_work_bucket_from_the_authority():
+def test_vagrantfile_reads_the_work_bucket_from_the_authority() -> None:
     text = (_REPO / "lab" / "Vagrantfile").read_text()
     assert 'ENV.fetch("MQLAB_WORK_DIR", "")' in text
     assert 'IO.popen(["mqlab", "build", "path", "work"]' in text

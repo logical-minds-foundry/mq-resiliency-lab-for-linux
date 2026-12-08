@@ -65,7 +65,7 @@ def _runtime_files() -> list:
     return files
 
 
-def test_ip_matcher_matches_exact_literal_only():
+def test_ip_matcher_matches_exact_literal_only() -> None:
     # Both outcomes of the matcher are exercised here, independent of the repo state.
     assert _contains_retired_ip("nics: { net-mgmt: 10.50.0.4 }")
     assert _contains_retired_ip("http://10.50.0.4:9200")
@@ -74,7 +74,7 @@ def test_ip_matcher_matches_exact_literal_only():
     assert not _contains_retired_ip("no ip here at all")
 
 
-def test_runtime_scan_excludes_compiled_artifacts():
+def test_runtime_scan_excludes_compiled_artifacts() -> None:
     # Guard the guard (#1184): the scan must never read __pycache__/*.pyc. A stale
     # bytecode cache of the pre-consolidation logsearch.py carried the retired
     # 10.50.0.4 literal and false-tripped the IP check on a checkout that had it.
@@ -85,7 +85,7 @@ def test_runtime_scan_excludes_compiled_artifacts():
     ), "runtime-file scan must exclude compiled Python artifacts (#1184)"
 
 
-def test_no_retired_logsearch_ip_literal_in_runtime_paths():
+def test_no_retired_logsearch_ip_literal_in_runtime_paths() -> None:
     offenders = sorted(
         str(p.relative_to(repo_root()))
         for p in _runtime_files()
@@ -104,7 +104,7 @@ def _topology() -> dict:
     return yaml.safe_load((repo_root() / "lab" / "topology.yaml").read_text())
 
 
-def test_topology_has_no_logsearch_node_group_or_box():
+def test_topology_has_no_logsearch_node_group_or_box() -> None:
     topo = _topology()
     assert "logsearch" not in (topo.get("nodes") or {}), "the logsearch node must be retired"
     assert "logsearch_box" not in (topo.get("groups") or {}), "the logsearch_box group is retired"
@@ -113,7 +113,7 @@ def test_topology_has_no_logsearch_node_group_or_box():
     )
 
 
-def test_obs_absorbed_the_logsearch_resources():
+def test_obs_absorbed_the_logsearch_resources() -> None:
     # The consolidation grew obs to hold metrics + logs. Started at the combined 4 vCPU
     # (spec §5.1); VAL #1177 proved that CPU-starves observe, so obs grew to 8 (#1186) then
     # 12 (#1194, alongside serializing the observe startup); memory stays at the combined 10 GB.
@@ -122,7 +122,7 @@ def test_obs_absorbed_the_logsearch_resources():
     assert obs["memory"] == 10240
 
 
-def test_no_ansible_play_targets_the_logsearch_host_or_group():
+def test_no_ansible_play_targets_the_logsearch_host_or_group() -> None:
     offenders: list[str] = []
     for path in (repo_root() / "ansible").rglob("*.yml"):
         for lineno, line in enumerate(path.read_text().splitlines(), start=1):
@@ -136,7 +136,7 @@ def test_no_ansible_play_targets_the_logsearch_host_or_group():
     )
 
 
-def test_phases_retired_the_logsearch_member_helpers():
+def test_phases_retired_the_logsearch_member_helpers() -> None:
     # The topology/inventory consumers no longer carry a separate logsearch member set —
     # obs (with the log-search tier) rides the obs_box commons group.
     assert not hasattr(phases, "_logsearch_members")

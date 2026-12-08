@@ -3,7 +3,7 @@ from __future__ import annotations
 from mqlab.netstate import net_peers, render_net_state_prom
 
 
-def test_emits_tri_state_per_named_network():
+def test_emits_tri_state_per_named_network() -> None:
     # parsed `virsh net-list --all` states; net-data-a undefined (absent)
     states = {"net-hb-a": "active", "net-wan": "inactive"}
     out = render_net_state_prom(["net-hb-a", "net-wan", "net-data-a"], states)
@@ -13,7 +13,7 @@ def test_emits_tri_state_per_named_network():
     assert out.startswith("# HELP lab_network_state")
 
 
-def test_net_peers_lists_same_network_peers_with_their_ips():
+def test_net_peers_lists_same_network_peers_with_their_ips() -> None:
     topo = {
         "nodes": {
             "rdqm-a1": {"nics": {"net-hb-a": "172.16.1.31", "net-mgmt": "10.50.0.31"}},
