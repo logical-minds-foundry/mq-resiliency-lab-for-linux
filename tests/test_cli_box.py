@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    from mqlab.runner import CommandRunner
+
 runner = CliRunner()
 
 _FACTS = HostFacts(arch=X86_64, kvm=True, distro_family="dnf", in_vergil=True, x86_64_v3=True)
@@ -891,7 +893,7 @@ class _FakeVirsh:
         raise AssertionError(f"unexpected virsh argv: {argv}")
 
 
-def _install_virsh(monkeypatch: pytest.MonkeyPatch, fake: _FakeVirsh) -> None:
+def _install_virsh(monkeypatch: pytest.MonkeyPatch, fake: CommandRunner) -> None:
     monkeypatch.setattr(box, "SubprocessRunner", lambda: fake)
 
 

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from click.testing import Result
+    from typer.testing import Result
 
     from mqlab.runner import Command, CommandRunner
 LEVER = "memory_backing: hugepages\n"
@@ -53,7 +53,7 @@ class _ArgvRunner(RecordingRunner):
     def __init__(
         self,
         script: dict[str, tuple[int, list[str]]] | None = None,
-        on_reserve: Callable[[], None] | None = None,
+        on_reserve: Callable[[], object] | None = None,
     ) -> None:
         super().__init__()
         self.script = script or {}
