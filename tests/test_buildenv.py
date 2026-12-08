@@ -4,13 +4,17 @@ import errno
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from mqlab import buildenv as b
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
-def _git(mapping):
+
+def _git(mapping: dict[str, str]) -> Callable[[list[str]], str]:
     """Fake git runner: maps the subcommand tail -> output."""
 
     def run(args: list[str]) -> str:
@@ -19,12 +23,12 @@ def _git(mapping):
     return run
 
 
-def test_real_git_runs_relative_to_repo_root(monkeypatch):
+def test_real_git_runs_relative_to_repo_root(monkeypatch: pytest.MonkeyPatch) -> None:
     # b._git must resolve git against repo_root(), NOT the process cwd — otherwise mqlab
     # crashes as a root systemd service with cwd=/ ("not a git repository", #989).
-    captured = {}
+    captured: dict[str, object] = {}
 
-    def fake_run(args, **kwargs):
+    def fake_run(args: list[str], **kwargs: object) -> object:
         captured["args"] = args
         captured["cwd"] = kwargs.get("cwd")
         captured["stdin"] = kwargs.get("stdin")
@@ -48,9 +52,11 @@ _DUBIOUS = (
 )
 
 
-def test_real_git_failure_surfaces_command_exit_cwd_and_stderr(monkeypatch):
+def test_real_git_failure_surfaces_command_exit_cwd_and_stderr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # #1261: a git failure must say WHY — git's own stderr — not just "exit 128".
-    def fake_run(args, **kwargs):
+    def fake_run(args: list[str], **kwargs: object) -> None:
         raise b.subprocess.CalledProcessError(128, args, output="", stderr=_DUBIOUS)
 
     monkeypatch.setattr(b, "repo_root", lambda: Path("/repo"))
@@ -64,8 +70,8 @@ def test_real_git_failure_surfaces_command_exit_cwd_and_stderr(monkeypatch):
     assert isinstance(err.value.__cause__, b.subprocess.CalledProcessError)
 
 
-def test_real_git_failure_with_empty_stderr_says_so(monkeypatch):
-    def fake_run(args, **kwargs):
+def test_real_git_failure_with_empty_stderr_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(args: list[str], **kwargs: object) -> None:
         raise b.subprocess.CalledProcessError(128, args, output="", stderr=None)
 
     monkeypatch.setattr(b, "repo_root", lambda: Path("/repo"))
@@ -74,8 +80,8 @@ def test_real_git_failure_with_empty_stderr_says_so(monkeypatch):
         b._git(["git", "rev-parse", "--git-common-dir"])
 
 
-def test_real_git_unrunnable_raises_build_env_error(monkeypatch):
-    def fake_run(args, **kwargs):
+def test_real_git_unrunnable_raises_build_env_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(args: list[str], **kwargs: object) -> None:
         raise FileNotFoundError(2, "No such file or directory", "git")
 
     monkeypatch.setattr(b, "repo_root", lambda: Path("/repo"))
@@ -86,14 +92,14 @@ def test_real_git_unrunnable_raises_build_env_error(monkeypatch):
     assert "No such file or directory" in str(err.value)
 
 
-def _st(uid: int, gid: int = 1000, mode: int = 0o40755):
+def _st(uid: int, gid: int = 1000, mode: int = 0o40755) -> os.stat_result:
     return os.stat_result((mode, 0, 0, 1, uid, gid, 0, 0, 0, 0))
 
 
-def _fake_lstat(results):
+def _fake_lstat(results: dict[Path, os.stat_result | OSError]) -> Callable[[Path], os.stat_result]:
     """Injected lstat: path -> stat_result, or an OSError to raise."""
 
-    def lstat(path):
+    def lstat(path: Path) -> os.stat_result:
         result = results[Path(path)]
         if isinstance(result, OSError):
             raise result
@@ -105,17 +111,25 @@ def _fake_lstat(results):
 _NOW = datetime(2026, 10, 19, 12, 50, 1, 234567, tzinfo=UTC)
 
 
-def _diag(cwd, lstat, rerun=lambda args, cwd: "re-run failed (exit 128): fatal: x"):
+def _diag(
+    cwd: Path,
+    lstat: Callable[[Path], os.stat_result],
+    rerun: Callable[[list[str], Path], str] = lambda args, cwd: (
+        "re-run failed (exit 128): fatal: x"
+    ),
+) -> str:
     return b.dubious_ownership_diagnostics(
         ["git", "rev-parse", "--git-dir"], cwd, lstat=lstat, rerun=rerun, now=lambda: _NOW
     )
 
 
-def test_real_git_dubious_failure_appends_diagnostics_and_still_raises(monkeypatch, tmp_path):
+def test_real_git_dubious_failure_appends_diagnostics_and_still_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     # #1628: the original error is raised unchanged, with the diagnostics appended.
-    calls = []
+    calls: list[list[str]] = []
 
-    def fake_run(args, **kwargs):
+    def fake_run(args: list[str], **kwargs: object) -> None:
         calls.append(args)
         raise b.subprocess.CalledProcessError(128, args, output="", stderr=_DUBIOUS)
 
@@ -133,8 +147,10 @@ def test_real_git_dubious_failure_appends_diagnostics_and_still_raises(monkeypat
     assert isinstance(err.value.__cause__, b.subprocess.CalledProcessError)
 
 
-def test_real_git_other_failure_has_no_ownership_diagnostics(monkeypatch):
-    def fake_run(args, **kwargs):
+def test_real_git_other_failure_has_no_ownership_diagnostics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_run(args: list[str], **kwargs: object) -> None:
         raise b.subprocess.CalledProcessError(128, args, output="", stderr="fatal: not a repo")
 
     monkeypatch.setattr(b, "repo_root", lambda: Path("/repo"))
@@ -144,7 +160,9 @@ def test_real_git_other_failure_has_no_ownership_diagnostics(monkeypatch):
     assert "ownership diagnostics" not in str(err.value)
 
 
-def test_diagnostics_report_an_lstat_errno_not_an_owner(tmp_path, monkeypatch):
+def test_diagnostics_report_an_lstat_errno_not_an_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # git treats a failed lstat as "not owned"; the diagnostics must say it FAILED, and why.
     monkeypatch.delenv("SUDO_UID", raising=False)
     (tmp_path / ".git").mkdir()
@@ -165,13 +183,15 @@ def test_diagnostics_report_an_lstat_errno_not_an_owner(tmp_path, monkeypatch):
     ]
 
 
-def test_diagnostics_name_an_unknown_errno_by_number(tmp_path):
+def test_diagnostics_name_an_unknown_errno_by_number(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     lstat = _fake_lstat({tmp_path: OSError("no errno"), tmp_path / ".git": OSError("x")})
     assert f"lstat {tmp_path}: FAILED errno None (None)" in _diag(tmp_path, lstat)
 
 
-def test_diagnostics_flag_a_real_uid_mismatch(tmp_path, monkeypatch):
+def test_diagnostics_flag_a_real_uid_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("SUDO_UID", "501")
     (tmp_path / ".git").mkdir()
     euid = os.geteuid()
@@ -182,7 +202,7 @@ def test_diagnostics_flag_a_real_uid_mismatch(tmp_path, monkeypatch):
     assert f"lstat {tmp_path / '.git'}: {euid}:1000 drwxr-xr-x\n" in out
 
 
-def test_diagnostics_follow_a_worktree_gitfile_to_its_gitdir(tmp_path):
+def test_diagnostics_follow_a_worktree_gitfile_to_its_gitdir(tmp_path: Path) -> None:
     gitdir = tmp_path / "main" / ".git" / "worktrees" / "wt"
     wt = tmp_path / "wt"
     wt.mkdir()
@@ -200,7 +220,7 @@ def test_diagnostics_follow_a_worktree_gitfile_to_its_gitdir(tmp_path):
     assert f"lstat {gitdir}: FAILED ENOENT (No such file or directory)" in out
 
 
-def test_diagnostics_resolve_a_relative_gitfile_against_the_worktree(tmp_path):
+def test_diagnostics_resolve_a_relative_gitfile_against_the_worktree(tmp_path: Path) -> None:
     (tmp_path / ".git").write_text("gitdir: ../main/.git/worktrees/wt\n")
     target = tmp_path / "../main/.git/worktrees/wt"
     euid = os.geteuid()
@@ -208,7 +228,7 @@ def test_diagnostics_resolve_a_relative_gitfile_against_the_worktree(tmp_path):
     assert f"lstat {target}: {euid}:1000" in _diag(tmp_path, lstat)
 
 
-def test_diagnostics_report_an_unreadable_gitfile(tmp_path):
+def test_diagnostics_report_an_unreadable_gitfile(tmp_path: Path) -> None:
     # .git missing entirely: both its lstat and the gitfile read say so.
     enoent = OSError(errno.ENOENT, "No such file or directory")
     lstat = _fake_lstat({tmp_path: _st(os.geteuid()), tmp_path / ".git": enoent})
@@ -216,15 +236,15 @@ def test_diagnostics_report_an_unreadable_gitfile(tmp_path):
     assert f"read {tmp_path / '.git'}: FAILED ENOENT (No such file or directory)" in out
 
 
-def test_diagnostics_stat_before_the_rerun(tmp_path):
+def test_diagnostics_stat_before_the_rerun(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
-    order = []
+    order: list[str] = []
 
-    def lstat(path):
+    def lstat(path: Path) -> os.stat_result:
         order.append("lstat")
         return _st(os.geteuid())
 
-    def rerun(args, cwd):
+    def rerun(args: list[str], cwd: Path) -> str:
         order.append("rerun")
         return "re-run succeeded (transient)"
 
@@ -232,10 +252,10 @@ def test_diagnostics_stat_before_the_rerun(tmp_path):
     assert order == ["lstat", "lstat", "rerun"]
 
 
-def test_rerun_verdict_transient_success(monkeypatch, tmp_path):
-    seen = {}
+def test_rerun_verdict_transient_success(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    seen: dict[str, object] = {}
 
-    def fake_run(args, **kwargs):
+    def fake_run(args: list[str], **kwargs: object) -> b.subprocess.CompletedProcess[str]:
         seen.update(kwargs)
         return b.subprocess.CompletedProcess(args, 0, stdout="/repo/.git\n", stderr="")
 
@@ -245,8 +265,10 @@ def test_rerun_verdict_transient_success(monkeypatch, tmp_path):
     assert seen["stdin"] is b.subprocess.DEVNULL
 
 
-def test_rerun_verdict_persistent_failure_reports_first_stderr_line(monkeypatch, tmp_path):
-    def fake_run(args, **kwargs):
+def test_rerun_verdict_persistent_failure_reports_first_stderr_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def fake_run(args: list[str], **kwargs: object) -> None:
         raise b.subprocess.CalledProcessError(128, args, output="", stderr=_DUBIOUS)
 
     monkeypatch.setattr(b.subprocess, "run", fake_run)
@@ -255,16 +277,18 @@ def test_rerun_verdict_persistent_failure_reports_first_stderr_line(monkeypatch,
     )
 
 
-def test_rerun_verdict_failure_without_stderr(monkeypatch, tmp_path):
-    def fake_run(args, **kwargs):
+def test_rerun_verdict_failure_without_stderr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def fake_run(args: list[str], **kwargs: object) -> None:
         raise b.subprocess.CalledProcessError(1, args, output="", stderr=None)
 
     monkeypatch.setattr(b.subprocess, "run", fake_run)
     assert b._rerun_verdict(["git"], tmp_path) == "re-run failed (exit 1): (no stderr)"
 
 
-def test_rerun_verdict_unrunnable(monkeypatch, tmp_path):
-    def fake_run(args, **kwargs):
+def test_rerun_verdict_unrunnable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def fake_run(args: list[str], **kwargs: object) -> None:
         raise FileNotFoundError(errno.ENOENT, "No such file or directory", "git")
 
     monkeypatch.setattr(b.subprocess, "run", fake_run)
@@ -273,7 +297,7 @@ def test_rerun_verdict_unrunnable(monkeypatch, tmp_path):
     )
 
 
-def test_ensure_propagates_git_failure_diagnosis(tmp_path):
+def test_ensure_propagates_git_failure_diagnosis(tmp_path: Path) -> None:
     def failing(args: list[str]) -> str:
         raise b.BuildEnvError(
             b.git_failure_message(args, tmp_path, exit_code=128, stderr="fatal: boom")
@@ -283,7 +307,7 @@ def test_ensure_propagates_git_failure_diagnosis(tmp_path):
         b.ensure(tmp_path, run=failing)
 
 
-def test_is_worktree_true_when_dirs_differ():
+def test_is_worktree_true_when_dirs_differ() -> None:
     run = _git(
         {
             "rev-parse --git-dir": "/repo/.git/worktrees/wt",
@@ -293,23 +317,23 @@ def test_is_worktree_true_when_dirs_differ():
     assert b.is_worktree(run=run) is True
 
 
-def test_is_worktree_false_in_main():
+def test_is_worktree_false_in_main() -> None:
     run = _git({"rev-parse --git-dir": "/repo/.git", "rev-parse --git-common-dir": "/repo/.git"})
     assert b.is_worktree(run=run) is False
 
 
-def test_main_build_root_is_common_dir_parent_build():
+def test_main_build_root_is_common_dir_parent_build() -> None:
     run = _git({"rev-parse --git-common-dir": "/repo/.git"})
     assert b.main_build_root(Path("/repo/.worktrees/wt"), run=run) == Path("/repo/build")
 
 
-def test_main_build_root_relative_common_dir():
+def test_main_build_root_relative_common_dir() -> None:
     # from the main worktree git returns a relative ".git" -> resolve against repo
     run = _git({"rev-parse --git-common-dir": ".git"})
     assert b.main_build_root(Path("/repo"), run=run) == Path("/repo/build")
 
 
-def test_bucket_path_shared_resolves_to_main():
+def test_bucket_path_shared_resolves_to_main() -> None:
     run = _git(
         {
             "rev-parse --git-dir": "/repo/.git/worktrees/wt",
@@ -321,7 +345,7 @@ def test_bucket_path_shared_resolves_to_main():
     assert b.bucket_path("state", wt, run=run) == Path("/repo/build/state")
 
 
-def test_bucket_path_local_for_work_and_temp():
+def test_bucket_path_local_for_work_and_temp() -> None:
     run = _git(
         {
             "rev-parse --git-dir": "/repo/.worktrees/wt/.git",
@@ -333,12 +357,12 @@ def test_bucket_path_local_for_work_and_temp():
     assert b.bucket_path("temp", wt, run=run) == wt / "build" / "temp"
 
 
-def test_bucket_path_rejects_unknown_bucket():
+def test_bucket_path_rejects_unknown_bucket() -> None:
     with pytest.raises(b.BuildEnvError, match="unknown bucket"):
         b.bucket_path("nope", Path("/repo"), run=_git({}))
 
 
-def test_bucket_env_exports_every_bucket_from_the_authority():
+def test_bucket_env_exports_every_bucket_from_the_authority() -> None:
     # #1569: shell/Ansible/Ruby consumers read MQLAB_<BUCKET>_DIR, so the exported values
     # must be exactly what bucket_path resolves — shared buckets in MAIN, local ones here.
     run = _git(
@@ -356,7 +380,7 @@ def test_bucket_env_exports_every_bucket_from_the_authority():
     }
 
 
-def test_bucket_env_names_match_bucket_env_map():
+def test_bucket_env_names_match_bucket_env_map() -> None:
     assert b.BUCKET_ENV == {
         "cache": "MQLAB_CACHE_DIR",
         "state": "MQLAB_STATE_DIR",
@@ -365,7 +389,7 @@ def test_bucket_env_names_match_bucket_env_map():
     }
 
 
-def _real_git(repo: Path, main: Path):
+def _real_git(repo: Path, main: Path) -> Callable[[list[str]], str]:
     """Runner reporting `repo` as a worktree whose common-dir lives in `main`."""
 
     def run(args: list[str]) -> str:
@@ -380,7 +404,7 @@ def _real_git(repo: Path, main: Path):
 
 
 # --- ensure ---
-def test_ensure_main_creates_real_buckets(tmp_path):
+def test_ensure_main_creates_real_buckets(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     b.ensure(main, run=_real_git(main, main))
@@ -389,7 +413,7 @@ def test_ensure_main_creates_real_buckets(tmp_path):
         assert d.is_dir() and not d.is_symlink() and (d / ".gitkeep").exists()
 
 
-def test_ensure_worktree_symlinks_shared_only(tmp_path):
+def test_ensure_worktree_symlinks_shared_only(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     wt = tmp_path / "wt"
@@ -402,7 +426,7 @@ def test_ensure_worktree_symlinks_shared_only(tmp_path):
     assert (wt / "build" / "temp").is_dir()
 
 
-def test_ensure_is_idempotent(tmp_path):
+def test_ensure_is_idempotent(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     wt = tmp_path / "wt"
@@ -413,7 +437,7 @@ def test_ensure_is_idempotent(tmp_path):
     assert (wt / "build" / "cache").is_symlink()
 
 
-def test_ensure_worktree_refuses_real_dir_in_shared_bucket(tmp_path):
+def test_ensure_worktree_refuses_real_dir_in_shared_bucket(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     wt = tmp_path / "wt"
@@ -424,7 +448,7 @@ def test_ensure_worktree_refuses_real_dir_in_shared_bucket(tmp_path):
 
 
 # --- clean ---
-def test_clean_nukes_work_temp_and_stray_keeps_cache_state(tmp_path):
+def test_clean_nukes_work_temp_and_stray_keeps_cache_state(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     run = _real_git(main, main)
@@ -444,7 +468,7 @@ def test_clean_nukes_work_temp_and_stray_keeps_cache_state(tmp_path):
     assert {"work", "temp", "Stray.png", "straydir"} <= set(removed)
 
 
-def test_clean_drop_cache(tmp_path):
+def test_clean_drop_cache(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     run = _real_git(main, main)
@@ -455,7 +479,7 @@ def test_clean_drop_cache(tmp_path):
     assert (main / "build" / "state").exists()
 
 
-def test_clean_recreates_missing_bucket(tmp_path):
+def test_clean_recreates_missing_bucket(tmp_path: Path) -> None:
     # clean before ensure: work/temp don't exist yet -> _reset_bucket just (re)creates them
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
@@ -465,7 +489,7 @@ def test_clean_recreates_missing_bucket(tmp_path):
     assert (main / "build" / "temp" / ".gitkeep").exists()
 
 
-def test_clean_drop_state(tmp_path):
+def test_clean_drop_state(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     run = _real_git(main, main)
@@ -475,7 +499,7 @@ def test_clean_drop_state(tmp_path):
     assert not (main / "build" / "state" / "snapshots").exists()
 
 
-def test_clean_worktree_clears_symlinked_shared_through_link(tmp_path):
+def test_clean_worktree_clears_symlinked_shared_through_link(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     wt = tmp_path / "wt"
@@ -489,7 +513,7 @@ def test_clean_worktree_clears_symlinked_shared_through_link(tmp_path):
 
 
 # --- migrate ---
-def test_migrate_moves_known_entries(tmp_path):
+def test_migrate_moves_known_entries(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     run = _real_git(main, main)
@@ -505,7 +529,7 @@ def test_migrate_moves_known_entries(tmp_path):
     assert not (build / "mq").exists()
 
 
-def test_migrate_moves_a_root_install_dvd_into_state(tmp_path):
+def test_migrate_moves_a_root_install_dvd_into_state(tmp_path: Path) -> None:
     # The install DVD is matched by pattern (MIGRATION_GLOBS), not by a hand-written
     # versioned name, so any <name>-dvd.iso at the build/ root lands in state (#1279).
     main = tmp_path / "main"
@@ -523,7 +547,7 @@ def test_migrate_moves_a_root_install_dvd_into_state(tmp_path):
     assert any(src.endswith("/rhel-9.6-x86_64-dvd.iso") for src, _ in planned)
 
 
-def test_migrate_dry_run_moves_nothing(tmp_path):
+def test_migrate_dry_run_moves_nothing(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     run = _real_git(main, main)
@@ -534,7 +558,7 @@ def test_migrate_dry_run_moves_nothing(tmp_path):
     assert (main / "build" / "mq").exists()  # untouched
 
 
-def test_migrate_is_idempotent(tmp_path):
+def test_migrate_is_idempotent(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     run = _real_git(main, main)
@@ -544,7 +568,7 @@ def test_migrate_is_idempotent(tmp_path):
     assert b.migrate(main) == b.MigrationPlan()  # nothing left to move
 
 
-def test_migrate_collision_raises(tmp_path):
+def test_migrate_collision_raises(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     run = _real_git(main, main)
@@ -566,7 +590,7 @@ def test_migrate_collision_raises(tmp_path):
 
 
 # --- vagrant dotfile relocation (#355) ---
-def test_migrate_relocates_vagrant_dotfile(tmp_path):
+def test_migrate_relocates_vagrant_dotfile(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     (main / "lab" / ".vagrant" / "machines").mkdir(parents=True)
@@ -577,7 +601,7 @@ def test_migrate_relocates_vagrant_dotfile(tmp_path):
     assert any(dst.endswith("/build/state/vagrant") for _, dst in planned)
 
 
-def test_migrate_vagrant_dry_run_moves_nothing(tmp_path):
+def test_migrate_vagrant_dry_run_moves_nothing(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     (main / "lab" / ".vagrant").mkdir(parents=True)
@@ -586,7 +610,7 @@ def test_migrate_vagrant_dry_run_moves_nothing(tmp_path):
     assert (main / "lab" / ".vagrant").exists()  # untouched
 
 
-def test_migrate_reports_a_stale_legacy_vagrant_dotfile_and_keeps_it(tmp_path):
+def test_migrate_reports_a_stale_legacy_vagrant_dotfile_and_keeps_it(tmp_path: Path) -> None:
     # #1295: a stale lab/.vagrant beside the canonical build/state/vagrant used to abort
     # migrate. It is now reported (path + how to remove it by hand), never deleted, and
     # the rest of the migration still runs.
@@ -620,7 +644,7 @@ def _refs_pair(tmp_path: Path) -> tuple[Path, Path, Path]:
     return main, legacy, bucket
 
 
-def test_migrate_merges_legacy_refs_without_loss(tmp_path):
+def test_migrate_merges_legacy_refs_without_loss(tmp_path: Path) -> None:
     main, legacy, bucket = _refs_pair(tmp_path)
     (legacy / "ibm-mq" / "9.4.x" / "only-legacy").mkdir(parents=True)
     (legacy / "ibm-mq" / "9.4.x" / "only-legacy" / "content.txt").write_text("L")
@@ -649,7 +673,7 @@ def test_migrate_merges_legacy_refs_without_loss(tmp_path):
     assert b.migrate(main) == b.MigrationPlan()  # idempotent
 
 
-def test_migrate_refs_merge_dry_run_changes_nothing(tmp_path):
+def test_migrate_refs_merge_dry_run_changes_nothing(tmp_path: Path) -> None:
     main, legacy, bucket = _refs_pair(tmp_path)
     (legacy / "a.txt").write_text("same")
     (bucket / "a.txt").write_text("same")
@@ -662,7 +686,7 @@ def test_migrate_refs_merge_dry_run_changes_nothing(tmp_path):
     assert not (bucket / "b.txt").exists()
 
 
-def test_migrate_refs_differing_conflict_refuses_and_moves_nothing(tmp_path):
+def test_migrate_refs_differing_conflict_refuses_and_moves_nothing(tmp_path: Path) -> None:
     main, legacy, bucket = _refs_pair(tmp_path)
     (legacy / "page").mkdir()
     (legacy / "page" / "content.txt").write_text("9.4 copy")
@@ -687,7 +711,7 @@ def test_migrate_refs_differing_conflict_refuses_and_moves_nothing(tmp_path):
     assert (main / "build" / "mq").is_dir()
 
 
-def test_migrate_refs_symlinks_compare_by_target(tmp_path):
+def test_migrate_refs_symlinks_compare_by_target(tmp_path: Path) -> None:
     main, legacy, bucket = _refs_pair(tmp_path)
     (legacy / "same-link").symlink_to("target-a")
     (bucket / "same-link").symlink_to("target-a")
@@ -710,7 +734,7 @@ def test_migrate_refs_symlinks_compare_by_target(tmp_path):
     assert (bucket / "diff-link").readlink() == Path("target-a")
 
 
-def test_migrate_refs_into_a_dangling_bucket_symlink_is_a_conflict(tmp_path):
+def test_migrate_refs_into_a_dangling_bucket_symlink_is_a_conflict(tmp_path: Path) -> None:
     # A destination that is a (dangling) symlink exists for merge purposes: never
     # clobber it with a rename.
     main, legacy, bucket = _refs_pair(tmp_path)
@@ -721,7 +745,7 @@ def test_migrate_refs_into_a_dangling_bucket_symlink_is_a_conflict(tmp_path):
     assert (bucket / "x").is_symlink()
 
 
-def test_migrate_refs_not_merged_when_legacy_is_a_file(tmp_path):
+def test_migrate_refs_not_merged_when_legacy_is_a_file(tmp_path: Path) -> None:
     # MERGEABLE only applies dir-into-dir; any other shape is a plain collision.
     main = tmp_path / "main"
     (main / "build" / "cache" / "refs").mkdir(parents=True)
@@ -731,7 +755,7 @@ def test_migrate_refs_not_merged_when_legacy_is_a_file(tmp_path):
     assert (main / "build" / "refs").read_text() == "odd"
 
 
-def test_migrate_vagrant_skips_a_symlink(tmp_path):
+def test_migrate_vagrant_skips_a_symlink(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     (main / "elsewhere").mkdir()
@@ -740,7 +764,7 @@ def test_migrate_vagrant_skips_a_symlink(tmp_path):
     assert b.migrate_vagrant_dotfile(main) is None
 
 
-def test_ensure_auto_heals_vagrant_dotfile(tmp_path):
+def test_ensure_auto_heals_vagrant_dotfile(tmp_path: Path) -> None:
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
     (main / "lab" / ".vagrant" / "machines").mkdir(parents=True)
@@ -749,7 +773,7 @@ def test_ensure_auto_heals_vagrant_dotfile(tmp_path):
     assert not (main / "lab" / ".vagrant").exists()
 
 
-def test_ensure_leaves_existing_vagrant_dotfile_untouched(tmp_path):
+def test_ensure_leaves_existing_vagrant_dotfile_untouched(tmp_path: Path) -> None:
     # auto-heal path with a destination already present: no move, no raise (non-strict).
     main = tmp_path / "main"
     (main / ".git").mkdir(parents=True)
