@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -43,7 +44,13 @@ def _dmi(tmp_path: Path, vendor: str | None, product: str | None) -> Path:
     return root
 
 
-def _platform(monkeypatch, tmp_path, vendor, product, virt=(None, "detect-virt: none")):
+def _platform(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    vendor: str | None,
+    product: str | None,
+    virt: tuple[str | None, str] = (None, "detect-virt: none"),
+) -> None:
     monkeypatch.setattr(t, "DMI_ROOT", _dmi(tmp_path, vendor, product))
     monkeypatch.setattr(t, "run_detect_virt", lambda: virt)
 
@@ -52,8 +59,10 @@ def _platform(monkeypatch, tmp_path, vendor, product, virt=(None, "detect-virt: 
 # detect_platform
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(("dmi", "env"), [(APPLE, "macos"), (GCE, "cloud")])
-def test_dmi_maps_each_platform(monkeypatch, tmp_path, dmi, env):
-    def no_fallback():
+def test_dmi_maps_each_platform(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dmi: tuple[str, str], env: str
+) -> None:
+    def no_fallback() -> None:
         pytest.fail("a conclusive DMI match must not shell systemd-detect-virt")
 
     monkeypatch.setattr(t, "run_detect_virt", no_fallback)
@@ -63,12 +72,16 @@ def test_dmi_maps_each_platform(monkeypatch, tmp_path, dmi, env):
     assert f"sys_vendor={dmi[0]!r}" in evidence
 
 
-def test_default_dmi_root_is_module_attribute(monkeypatch, tmp_path):
+def test_default_dmi_root_is_module_attribute(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _platform(monkeypatch, tmp_path, *APPLE)
     assert t.detect_platform()[0] == "macos"
 
 
-def test_real_mac_hardware_is_not_apple_virtualization(monkeypatch, tmp_path):
+def test_real_mac_hardware_is_not_apple_virtualization(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """sys_vendor "Apple Inc." alone (bare-metal Linux on a Mac) is not the dev VM."""
     _platform(monkeypatch, tmp_path, "Apple Inc.", "MacBookPro16,1")
     env, evidence = t.detect_platform()
@@ -80,14 +93,16 @@ def test_real_mac_hardware_is_not_apple_virtualization(monkeypatch, tmp_path):
     ("virt", "env"),
     [(("macos", "systemd-detect-virt=apple"), "macos"), ((None, "unavailable"), None)],
 )
-def test_no_dmi_falls_back_to_detect_virt(monkeypatch, tmp_path, virt, env):
+def test_no_dmi_falls_back_to_detect_virt(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, virt: tuple[str | None, str], env: str | None
+) -> None:
     _platform(monkeypatch, tmp_path, None, None, virt=virt)
     got, evidence = t.detect_platform()
     assert got == env
     assert evidence == f"DMI product_name=None; {virt[1]}"
 
 
-def test_empty_product_name_falls_back(monkeypatch, tmp_path):
+def test_empty_product_name_falls_back(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _platform(monkeypatch, tmp_path, "", "", virt=("cloud", "systemd-detect-virt=google"))
     assert t.detect_platform()[0] == "cloud"
 
@@ -95,10 +110,16 @@ def test_empty_product_name_falls_back(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # run_detect_virt (the real one) — bounded, never raises
 # --------------------------------------------------------------------------- #
-def _fake_run(monkeypatch, *, stdout="", returncode=0, exc=None):
+def _fake_run(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    stdout: str = "",
+    returncode: int = 0,
+    exc: BaseException | None = None,
+) -> dict[str, object]:
     seen: dict[str, object] = {}
 
-    def run(argv, **kwargs):
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         seen.update(argv=argv, **kwargs)
         if exc is not None:
             raise exc
@@ -109,7 +130,7 @@ def _fake_run(monkeypatch, *, stdout="", returncode=0, exc=None):
 
 
 @pytest.mark.parametrize(("out", "env"), [("apple\n", "macos"), ("google\n", "cloud")])
-def test_detect_virt_maps_ids(monkeypatch, out, env):
+def test_detect_virt_maps_ids(monkeypatch: pytest.MonkeyPatch, out: str, env: str) -> None:
     seen = _fake_run(monkeypatch, stdout=out)
     assert real_run_detect_virt() == (env, f"systemd-detect-virt={out.strip()}")
     assert seen["argv"] == ["systemd-detect-virt"]  # bare name via PATH
@@ -126,7 +147,9 @@ def test_detect_virt_maps_ids(monkeypatch, out, env):
         ("", 1, "systemd-detect-virt=<no output> (exit 1)"),
     ],
 )
-def test_detect_virt_unmapped_is_inconclusive(monkeypatch, out, code, evidence):
+def test_detect_virt_unmapped_is_inconclusive(
+    monkeypatch: pytest.MonkeyPatch, out: str, code: int, evidence: str
+) -> None:
     _fake_run(monkeypatch, stdout=out, returncode=code)
     assert real_run_detect_virt() == (None, evidence)
 
@@ -138,7 +161,9 @@ def test_detect_virt_unmapped_is_inconclusive(monkeypatch, out, code, evidence):
         subprocess.TimeoutExpired(["systemd-detect-virt"], 5.0),
     ],
 )
-def test_detect_virt_failure_is_inconclusive_and_noted(monkeypatch, exc):
+def test_detect_virt_failure_is_inconclusive_and_noted(
+    monkeypatch: pytest.MonkeyPatch, exc: BaseException
+) -> None:
     _fake_run(monkeypatch, exc=exc)
     env, evidence = real_run_detect_virt()
     assert env is None
@@ -148,19 +173,21 @@ def test_detect_virt_failure_is_inconclusive_and_noted(monkeypatch, exc):
 # --------------------------------------------------------------------------- #
 # resolve_env — precedence
 # --------------------------------------------------------------------------- #
-def test_explicit_wins_over_detection(monkeypatch, tmp_path):
+def test_explicit_wins_over_detection(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _platform(monkeypatch, tmp_path, *APPLE)
     res = t.resolve_env({t.ENV_VAR: "cloud"})
     assert (res.env, res.source) == ("cloud", t.EXPLICIT)
     assert res.describe() == "environment: cloud (explicit MQLAB_ENV=cloud)"
 
 
-def test_explicit_reads_process_environment_by_default(monkeypatch):
+def test_explicit_reads_process_environment_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(t.ENV_VAR, "macos")
     assert t.resolve_env().source == t.EXPLICIT
 
 
-def test_unknown_explicit_fails_loud_even_on_a_known_platform(monkeypatch, tmp_path):
+def test_unknown_explicit_fails_loud_even_on_a_known_platform(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _platform(monkeypatch, tmp_path, *APPLE)
     with pytest.raises(ValueError, match="MQLAB_ENV='bogus' is not a known environment"):
         t.resolve_env({t.ENV_VAR: "bogus"})
@@ -168,14 +195,20 @@ def test_unknown_explicit_fails_loud_even_on_a_known_platform(monkeypatch, tmp_p
 
 @pytest.mark.parametrize(("dmi", "env"), [(APPLE, "macos"), (GCE, "cloud")])
 @pytest.mark.parametrize("environ", [{}, {"MQLAB_ENV": ""}])
-def test_unset_or_empty_uses_detected(monkeypatch, tmp_path, dmi, env, environ):
+def test_unset_or_empty_uses_detected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    dmi: tuple[str, str],
+    env: str,
+    environ: dict[str, str],
+) -> None:
     _platform(monkeypatch, tmp_path, *dmi)
     res = t.resolve_env(environ)
     assert (res.env, res.source) == (env, t.DETECTED)
     assert res.describe().startswith(f"environment: {env} (detected: DMI product_name=")
 
 
-def test_inconclusive_uses_base_and_says_so():
+def test_inconclusive_uses_base_and_says_so() -> None:
     res = t.resolve_env({})  # conftest's unknown platform
     assert (res.env, res.source) == (None, t.INCONCLUSIVE)
     assert res.describe().startswith(
@@ -184,12 +217,14 @@ def test_inconclusive_uses_base_and_says_so():
     assert "product_name='Unknown Test Platform'" in res.describe()
 
 
-def test_detected_profile_applies_to_effective(monkeypatch, tmp_path):
+def test_detected_profile_applies_to_effective(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _platform(monkeypatch, tmp_path, *APPLE)
     assert t.effective(copy.deepcopy(prof.BASE))["boot_batch"] == 2  # macos profile
 
 
-def test_inconclusive_effective_is_the_base():
+def test_inconclusive_effective_is_the_base() -> None:
     assert t.effective(copy.deepcopy(prof.BASE))["boot_batch"] == 4
 
 
@@ -199,7 +234,9 @@ def test_inconclusive_effective_is_the_base():
 PROFILE = "env_profiles:\n  macos:\n    memory_backing: hugepages\n  cloud: {}\n"
 
 
-def test_bootstrap_prints_and_records_the_detected_env(monkeypatch, tmp_path):
+def test_bootstrap_prints_and_records_the_detected_env(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """No MQLAB_ENV on an Apple Virtualization host -> macos, and its huge-page lever."""
     path = hp._meminfo(monkeypatch, tmp_path)
     runner = hp._ArgvRunner(
@@ -218,7 +255,7 @@ def test_bootstrap_prints_and_records_the_detected_env(monkeypatch, tmp_path):
     assert "env: macos (detected)" in out  # the perf summary line
 
 
-def test_bootstrap_inconclusive_says_base(monkeypatch, tmp_path):
+def test_bootstrap_inconclusive_says_base(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     hp._meminfo(monkeypatch, tmp_path)
     runner = hp._ArgvRunner()
     result, buf = hp._bootstrap(monkeypatch, tmp_path, runner, topo=hp.boot.TOPO + PROFILE)
@@ -230,7 +267,9 @@ def test_bootstrap_inconclusive_says_base(monkeypatch, tmp_path):
     assert "env: base (inconclusive)" in buf.getvalue()
 
 
-def test_teardown_on_detected_macos_releases_the_pages(monkeypatch, tmp_path):
+def test_teardown_on_detected_macos_releases_the_pages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The same detection in teardown -> the lever is seen -> the pages are released
     (the #1241 gap: an unset MQLAB_ENV used to skip the release)."""
     _platform(monkeypatch, tmp_path, *APPLE)
@@ -242,7 +281,7 @@ def test_teardown_on_detected_macos_releases_the_pages(monkeypatch, tmp_path):
     assert buf.getvalue().count("environment: macos (detected:") == 1
 
 
-def test_commons_up_prints_the_env_once(monkeypatch, tmp_path):
+def test_commons_up_prints_the_env_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from tests import test_cli_commons as com
 
     monkeypatch.setattr(t, "run_detect_virt", lambda: (None, "stub"))

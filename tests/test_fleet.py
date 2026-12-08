@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from mqlab.fleet import fleet_rows, lab_guests, parse_domain_states
 from mqlab.versions import load_catalog
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 VIRSH = """\
  Id   Name             State
@@ -11,15 +18,17 @@ VIRSH = """\
 """
 
 
-def test_parse_domain_states_extracts_name_and_multiword_state():
+def test_parse_domain_states_extracts_name_and_multiword_state() -> None:
     assert parse_domain_states(VIRSH) == {"lab_rdqm-a1": "shut off", "lab_nha-ubuntu-b1": "running"}
 
 
-def test_parse_domain_states_skips_chrome_and_short_lines():
+def test_parse_domain_states_skips_chrome_and_short_lines() -> None:
     assert parse_domain_states("\n   \nId Name State\n----\n bad\n") == {}
 
 
-def test_lab_guests_maps_each_guest_to_its_generated_box(monkeypatch, tmp_path):
+def test_lab_guests_maps_each_guest_to_its_generated_box(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """guest -> box through the version layer: a stack node gets its role on its stack's
     OS, a shared node its role on the infra OS."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -37,7 +46,9 @@ def test_lab_guests_maps_each_guest_to_its_generated_box(monkeypatch, tmp_path):
     }
 
 
-def test_fleet_rows_joins_state_and_stacks_and_sorts_by_columns(monkeypatch, tmp_path):
+def test_fleet_rows_joins_state_and_stacks_and_sorts_by_columns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     (tmp_path / "lab").mkdir(parents=True)
     (tmp_path / "lab" / "topology.yaml").write_text(
