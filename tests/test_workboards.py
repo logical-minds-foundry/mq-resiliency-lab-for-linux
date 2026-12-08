@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 _LAB_NAMES = ("NHAUAPP", "NHARCAPP", "SVCQM", "RDQMAPP", "APP.REPLY", "APP.SVRCONN")
 
 
-def _all_datasources(board: dict[str, Any]) -> list[object]:
+def _all_datasources(board: dict[str, Any]) -> list[dict[str, Any]]:
     """Every datasource dict on the board — panel-level, target-level, recursively into
     collapsed row children."""
     found = []

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import io
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from rich.console import Console
@@ -134,7 +134,7 @@ class RecordingSleep:
         {"max_delay": -5.0},
     ],
 )
-def test_retry_policy_rejects_garbled_values(kwargs: dict[str, int | float]) -> None:
+def test_retry_policy_rejects_garbled_values(kwargs: dict[str, Any]) -> None:
     """A garbled policy fails loud (no silent clamp) — the _boot_batch stance (#1164)."""
     with pytest.raises(ValueError, match="RetryPolicy"):
         RetryPolicy(**kwargs)
