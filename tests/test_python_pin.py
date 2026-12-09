@@ -75,11 +75,10 @@ def _ty_python_version(pp: dict[str, Any]) -> str | None:
     return pp.get("tool", {}).get("ty", {}).get("environment", {}).get("python-version")
 
 
-def test_ruff_and_mypy_target_the_floor() -> None:
+def test_ruff_and_ty_target_the_floor() -> None:
     pp = _pyproject()
     major, minor = launcher.MIN_PYTHON
     assert pp["tool"]["ruff"]["target-version"] == f"py{major}{minor}"
-    assert pp["tool"]["mypy"]["python_version"] == f"{major}.{minor}"
     ty_version = _ty_python_version(pp)
     assert ty_version in (None, f"{major}.{minor}"), (
         f"[tool.ty.environment] python-version must be unset or the floor, got {ty_version!r}"
