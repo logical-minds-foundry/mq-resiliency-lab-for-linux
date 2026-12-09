@@ -237,7 +237,7 @@ def _stack(rec: dict[str, Any], side: str) -> str | None:
 
 def _notes(rec: dict[str, Any], side: str) -> list[str]:
     notes = rec.get("notes", [])
-    out = [n for n in notes if isinstance(n, str)] if isinstance(notes, list) else None
+    out = [str(n) for n in notes if isinstance(n, str)] if isinstance(notes, list) else None
     if out is None or len(out) != len(notes):
         msg = f"report {side}: 'notes' must be a list of strings, got {notes!r}"
         raise PerfDiffError(msg)

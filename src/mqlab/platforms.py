@@ -14,7 +14,7 @@ module keeps sole ownership of the provider mechanics.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 
@@ -130,14 +130,17 @@ def node_sizing(name: str, spec: dict[str, Any], defaults: dict[str, Any]) -> tu
     fails loud, so a typo never reaches the Vagrantfile or a bake domain."""
     cpus = spec.get("cpus", defaults.get("cpus", 1))
     memory = spec.get("memory", defaults.get("memory", 1024))
-    for key, value in (("cpus", cpus), ("memory", memory)):
-        # bool is an int subclass; `cpus: true` is a typo, not one vCPU.
-        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-            raise PlatformError(
-                f"node {name}: {key} must be a positive integer, got {value!r} — "
-                "fix lab/topology.yaml"
-            )
-    return cpus, memory
+    return _positive_int(name, "cpus", cpus), _positive_int(name, "memory", memory)
+
+
+def _positive_int(name: str, key: str, value: object) -> int:
+    """The validated value, narrowed to ``int``; anything else fails loud."""
+    # bool is an int subclass; `cpus: true` is a typo, not one vCPU.
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise PlatformError(
+            f"node {name}: {key} must be a positive integer, got {value!r} — fix lab/topology.yaml"
+        )
+    return value
 
 
 # Bake-guest sizing (#1596). build-fatbox.sh's transient build domain used to be a fixed
@@ -231,7 +234,7 @@ def box_build_arch(entry: dict[str, Any], facts: HostFacts) -> str:
     display-safe — never raises — mirroring resolve(). build-fatbox.sh consumes
     the result via --arch; it does not re-derive it.
     """
-    return entry.get("arch") or facts.arch
+    return cast("str", entry.get("arch") or facts.arch)
 
 
 def is_foreign_box_build(entry: dict[str, Any], facts: HostFacts) -> bool:
@@ -241,7 +244,7 @@ def is_foreign_box_build(entry: dict[str, Any], facts: HostFacts) -> bool:
     call it safely.
     """
     pinned = entry.get("arch")
-    return bool(pinned) and pinned != facts.arch
+    return bool(pinned) and bool(pinned != facts.arch)
 
 
 def render_resolved(topo: dict[str, Any], facts: HostFacts, boxes: dict[str, BoxEntry]) -> str:
