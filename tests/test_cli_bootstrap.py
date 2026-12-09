@@ -351,6 +351,16 @@ def test_bootstrap_only_observe_ensures_only_observe(
     assert ensured == ["observe"]
 
 
+def _recording_step(calls: list[str], label: str) -> Callable[..., CommandStep]:
+    """A stub step builder that records the call, then fails loud if it is ever built."""
+
+    def stub(**_: object) -> CommandStep:
+        calls.append(label)
+        pytest.fail(f"{label} step must not be built in this phase")
+
+    return stub
+
+
 def test_bootstrap_only_net_ensures_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -362,8 +372,8 @@ def test_bootstrap_only_net_ensures_nothing(
     # The net phase declares no prereqs, so dispatch must run no per-kind helper.
     monkeypatch.setattr(cli, "_ensure_mq_artifacts_for_stack", lambda s: calls.append("mq"))
     monkeypatch.setattr(cli, "_ensure_local_boxes", lambda g: calls.append("boxes"))
-    monkeypatch.setattr(cli, "_galaxy_install_step", lambda **_: calls.append("galaxy"))  # type: ignore[arg-type]
-    monkeypatch.setattr(cli, "_pki_ensure_step", lambda **_: calls.append("pki"))  # type: ignore[arg-type]
+    monkeypatch.setattr(cli, "_galaxy_install_step", _recording_step(calls, "galaxy"))
+    monkeypatch.setattr(cli, "_pki_ensure_step", _recording_step(calls, "pki"))
     result = CliRunner().invoke(cli.app, ["bootstrap", "nativeha-ubuntu", "--only", "net"])
     assert result.exit_code == 0
     assert calls == []  # net phase has no prerequisites
