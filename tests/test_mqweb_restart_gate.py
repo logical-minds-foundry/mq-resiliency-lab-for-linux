@@ -19,6 +19,7 @@ interrupted. These guards pin that gate + its ordering so a regression is caught
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -26,13 +27,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MQWEB_TASKS = REPO_ROOT / "ansible" / "roles" / "mqweb" / "tasks" / "main.yml"
 
 
-def _load_tasks(path: Path) -> list[dict]:
+def _load_tasks(path: Path) -> list[dict[str, Any]]:
     tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(tasks, list) and tasks, f"{path} did not parse to a non-empty task list"
     return tasks
 
 
-def _index_of(tasks: list[dict], name_substr: str) -> int:
+def _index_of(tasks: list[dict[str, Any]], name_substr: str) -> int:
     for i, t in enumerate(tasks):
         if name_substr in (t.get("name") or ""):
             return i

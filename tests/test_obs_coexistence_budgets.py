@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -55,7 +56,7 @@ DASHBOARDS_OLDSPACE_BAND = (512, 1536)  # chosen 1024
 MIN_REQUEST_TIMEOUT_MS = 120000
 
 
-def _defaults(path: Path) -> dict:
+def _defaults(path: Path) -> dict[str, Any]:
     """Parse an Ansible role defaults file into a dict (fail loud if it is not a mapping)."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(data, dict) and data, f"{path} did not parse to a non-empty mapping"

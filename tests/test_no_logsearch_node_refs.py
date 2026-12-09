@@ -24,11 +24,15 @@ Both prongs go RED against a stranded reference and GREEN when the retarget is c
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
 from mqlab import phases
 from mqlab.paths import repo_root
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # --- prong (a): the retired mgmt IP literal ------------------------------------------
 
@@ -45,7 +49,7 @@ def _contains_retired_ip(text: str) -> bool:
     return bool(_RETIRED_IP.search(text))
 
 
-def _runtime_files() -> list:
+def _runtime_files() -> list[Path]:
     """Every runtime SOURCE/config file under the runtime roots.
 
     Excludes compiled Python artifacts (``__pycache__`` dirs, ``.pyc``/``.pyo``): a
@@ -54,7 +58,7 @@ def _runtime_files() -> list:
     false-tripped this guard on a checkout that had it cached, though the source is
     clean (#1184). We scan source/config, never build artifacts.
     """
-    files: list = []
+    files: list[Path] = []
     for root in _RUNTIME_ROOTS:
         for path in (repo_root() / root).rglob("*"):
             if not path.is_file():
@@ -100,7 +104,7 @@ def test_no_retired_logsearch_ip_literal_in_runtime_paths() -> None:
 # --- prong (b): no logsearch host/group reference in topology/inventory consumers -----
 
 
-def _topology() -> dict:
+def _topology() -> dict[str, Any]:
     return yaml.safe_load((repo_root() / "lab" / "topology.yaml").read_text())
 
 

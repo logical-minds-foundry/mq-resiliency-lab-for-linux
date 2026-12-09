@@ -30,7 +30,7 @@ def _pin_text() -> str:
     return mq_version_pin_path().read_text().strip()
 
 
-def test_pin_file_exists_and_is_a_bare_four_part_version():
+def test_pin_file_exists_and_is_a_bare_four_part_version() -> None:
     path = mq_version_pin_path()
     assert path.is_file(), f"authoritative MQ-version pin missing: {path}"
     raw = path.read_text()
@@ -41,11 +41,11 @@ def test_pin_file_exists_and_is_a_bare_four_part_version():
     assert raw in (pin, pin + "\n"), f"pin file is not bare: {raw!r}"
 
 
-def test_manifest_default_mq_version_resolves_to_pin():
+def test_manifest_default_mq_version_resolves_to_pin() -> None:
     assert _pin_text() == m.DEFAULT_MQ_VERSION
 
 
-def test_cli_still_exports_default_mq_version_from_the_pin():
+def test_cli_still_exports_default_mq_version_from_the_pin() -> None:
     # cli.py re-exports the symbol (it imports DEFAULT_MQ_VERSION from manifest);
     # the symbol must survive the re-thread and resolve to the same pin.
     from mqlab import cli
@@ -53,7 +53,9 @@ def test_cli_still_exports_default_mq_version_from_the_pin():
     assert _pin_text() == cli.DEFAULT_MQ_VERSION
 
 
-def test_manifest_reader_rejects_a_malformed_pin(tmp_path, monkeypatch):
+def test_manifest_reader_rejects_a_malformed_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # The pin read is loud, never silent: a malformed pin raises rather than
     # falling back to a stale literal (no-silent-failures).
     bad = tmp_path / "mq-version"
@@ -63,12 +65,12 @@ def test_manifest_reader_rejects_a_malformed_pin(tmp_path, monkeypatch):
         m._read_mq_version_pin()
 
 
-def test_manifest_module_carries_no_hardcoded_version_literal():
+def test_manifest_module_carries_no_hardcoded_version_literal() -> None:
     src = Path(m.__file__).read_text()
     assert QUOTED_VERSION.search(src) is None, "no hardcoded version literal"
 
 
-def test_fetch_mq_script_resolves_to_the_pin():
+def test_fetch_mq_script_resolves_to_the_pin() -> None:
     text = (repo_root() / "scripts" / "fetch-mq.sh").read_text()
     assert "lab/mq-version" in text, "fetch-mq.sh must read the pin path"
     assert QUOTED_VERSION.search(text) is None, "no hardcoded version literal"
@@ -84,7 +86,7 @@ _CONSUMER_SUFFIXES = {".py", ".sh", ".yml", ".yaml", ".j2", ".rb"}
 _SKIP_PARTS = {".venv", "build", "node_modules", "__pycache__", ".pytest_cache"}
 
 
-def test_no_consumer_names_an_mq_tarball_bypassing_the_pin():
+def test_no_consumer_names_an_mq_tarball_bypassing_the_pin() -> None:
     root = repo_root()
     offenders = [
         f"{path.relative_to(root)}:{n}"

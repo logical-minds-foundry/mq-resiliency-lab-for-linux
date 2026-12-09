@@ -11,7 +11,7 @@ import io
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Never, cast
+from typing import TYPE_CHECKING, Any, Never, cast
 
 import pytest
 from rich.console import Console
@@ -97,7 +97,7 @@ def runs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return tmp_path / "build" / "state" / "runs"
 
 
-def _report(runs: Path, ts: str = "20260930T000000Z") -> dict:
+def _report(runs: Path, ts: str = "20260930T000000Z") -> dict[str, Any]:
     return json.loads((runs / f"perf-{ts}.json").read_text())
 
 
@@ -224,7 +224,8 @@ def test_start_notes_and_warns_when_the_sampler_cannot_start(
 def test_register_phase_degrades_on_a_malformed_step() -> None:
     renderer, buf = _renderer()
     perf = _perf(renderer)
-    perf.register_phase("vms", cast("list[CommandStep]", [object()]))
+    malformed = cast("CommandStep", object())  # not a step: the phase must degrade
+    perf.register_phase("vms", [malformed])
     assert any("could not register the vms phase" in n for n in perf.record.notes)
     assert "perf: WARNING" in buf.getvalue()
 

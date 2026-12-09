@@ -8,6 +8,7 @@ provision playbook differ.
 """
 
 import pathlib
+from typing import Any
 
 import yaml
 
@@ -15,7 +16,7 @@ from mqlab.stacks import lab_stacks, stack_dr_hosts, stack_members, stack_member
 from mqlab.versions import load_catalog
 
 
-def _topology() -> dict:
+def _topology() -> dict[str, Any]:
     return yaml.safe_load(pathlib.Path("lab/topology.yaml").read_text())
 
 

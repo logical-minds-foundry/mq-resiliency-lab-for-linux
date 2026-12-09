@@ -30,7 +30,9 @@ def _load(path: Path) -> Any:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def _flat(tasks: list[dict[str, Any]], inherited: dict[str, Any] | None = None) -> list[dict]:
+def _flat(
+    tasks: list[dict[str, Any]], inherited: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
     """Tasks in order, blocks expanded (block, then rescue, then always); a block's
     become/when is inherited. Rescue tasks are tagged ``_rescue`` with the block's name."""
     out: list[dict[str, Any]] = []
@@ -66,7 +68,7 @@ def _index(tasks: list[dict[str, Any]], needle: str) -> int:
 
 
 def _shell(task: dict[str, Any]) -> str:
-    script = task.get("ansible.builtin.shell")
+    script: object = task.get("ansible.builtin.shell")
     assert isinstance(script, str), f"{task.get('name')}: not a shell task"
     return script.replace("\\\n", " ")  # join line continuations
 

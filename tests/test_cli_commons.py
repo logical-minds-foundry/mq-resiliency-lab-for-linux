@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from mqlab.orchestrator import Pauser
+    from mqlab.orchestrator import CommandStep, Pauser
     from mqlab.runner import Command, CommandRunner
 
 # ---------------------------------------------------------------------------
@@ -414,7 +414,7 @@ def test_commons_down_destroys_commons_vms(monkeypatch: pytest.MonkeyPatch, tmp_
     commons_hosts = ["obs", "mon-probe", "svc-sim", "app-client"]
     virsh_result = _dom_listing(dict.fromkeys(commons_hosts, "running"))
 
-    captured: list = []
+    captured: list[CommandStep] = []
     monkeypatch.setattr(cli, "run_steps", lambda steps, **kw: captured.extend(steps))
     monkeypatch.setattr(
         cli, "build_deps", lambda v, t: _deps(RecordingRunner(results=[virsh_result]))
@@ -459,7 +459,7 @@ def test_commons_down_absent_vms_emit_no_steps(
     # Empty virsh output: all VMs absent -> _plan_destroy emits notes, not steps
     virsh_result = _dom_listing({})
 
-    captured: list = []
+    captured: list[CommandStep] = []
     monkeypatch.setattr(cli, "run_steps", lambda steps, **kw: captured.extend(steps))
     monkeypatch.setattr(
         cli, "build_deps", lambda v, t: _deps(RecordingRunner(results=[virsh_result]))
@@ -569,7 +569,7 @@ def test_commons_down_shut_off_vm_undefines_directly(
     _seed(monkeypatch, tmp_path)
     virsh_result = _dom_listing({"obs": "shut off"})  # off, not live -> undefine directly
 
-    captured: list = []
+    captured: list[CommandStep] = []
     monkeypatch.setattr(cli, "run_steps", lambda steps, **kw: captured.extend(steps))
     monkeypatch.setattr(
         cli, "build_deps", lambda v, t: _deps(RecordingRunner(results=[virsh_result]))

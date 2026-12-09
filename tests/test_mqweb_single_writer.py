@@ -18,7 +18,7 @@ xml, or a shell/command that names the file).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -44,7 +44,7 @@ def _yaml_files() -> list[Path]:
     return files
 
 
-def _dicts(node: object) -> Iterator[dict]:
+def _dicts(node: object) -> Iterator[dict[str, Any]]:
     """Every mapping in a parsed YAML document: tasks, including those nested in
     blocks, plays' tasks/handlers, and role task files alike."""
     if isinstance(node, dict):
@@ -56,7 +56,7 @@ def _dicts(node: object) -> Iterator[dict]:
             yield from _dicts(v)
 
 
-def _module_calls(path: Path) -> Iterator[tuple[dict, str, object]]:
+def _module_calls(path: Path) -> Iterator[tuple[dict[str, Any], str, object]]:
     """(task, module short name, module args) for each file-writer / command module."""
     for doc in yaml.safe_load_all(path.read_text(encoding="utf-8")):
         for task in _dicts(doc):

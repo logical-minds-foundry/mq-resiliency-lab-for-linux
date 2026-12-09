@@ -31,7 +31,7 @@ def _all_tasks() -> list[Any]:
     return tasks
 
 
-def _task(name_substr: str) -> dict:
+def _task(name_substr: str) -> dict[str, Any]:
     for t in _all_tasks():
         if isinstance(t, dict) and name_substr in (t.get("name") or ""):
             return t

@@ -31,7 +31,7 @@ def _load(path: Path) -> Any:
 
 def _includes(task: dict[str, Any], role: str) -> bool:
     spec = task.get("ansible.builtin.include_role")
-    return isinstance(spec, dict) and spec.get("name") == role
+    return bool(isinstance(spec, dict) and spec.get("name") == role)
 
 
 def _main_bake_tasks(plays: Any) -> list[dict[str, Any]]:

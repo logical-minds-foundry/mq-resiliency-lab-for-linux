@@ -134,20 +134,18 @@ def _run_step_with_retry(
         elapsed = now() - started
         if exit_code == 0:
             return elapsed, attempt - 1
-        exhausted = policy is None or attempt >= attempts
-        if not exhausted:
-            delay = policy.delay_before(attempt)  # type: ignore[union-attr]  # policy is not None here
-            note = (
-                f"{step.label}: attempt {attempt}/{attempts} failed "
-                f"(exit {exit_code}); retrying in {delay:.0f}s"
-            )
-            renderer.note(note)
-            transcript.write(f"RETRY: {note}")
-            sleep(delay)
-            continue
-        renderer.fail(step.label, exit_code)
-        transcript.write(f"FAILED: {step.label} exit {exit_code}")
-        raise StepFailedError(step.label, exit_code, elapsed=elapsed, retries=attempt - 1)
+        if policy is None or attempt >= attempts:
+            renderer.fail(step.label, exit_code)
+            transcript.write(f"FAILED: {step.label} exit {exit_code}")
+            raise StepFailedError(step.label, exit_code, elapsed=elapsed, retries=attempt - 1)
+        delay = policy.delay_before(attempt)
+        note = (
+            f"{step.label}: attempt {attempt}/{attempts} failed "
+            f"(exit {exit_code}); retrying in {delay:.0f}s"
+        )
+        renderer.note(note)
+        transcript.write(f"RETRY: {note}")
+        sleep(delay)
 
 
 def run_steps(

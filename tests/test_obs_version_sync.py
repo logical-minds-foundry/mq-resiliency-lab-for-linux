@@ -16,6 +16,7 @@ name the same pin, so a bump moves together (this extends the two-way check in
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 import yaml
@@ -31,7 +32,7 @@ _GROUP_VARS = (
 def _role_default(role_dir: str, var: str) -> str:
     """The value of ``var`` in a role's ``defaults/main.yml`` ("" if the key is absent)."""
     defaults = yaml.safe_load((_ROLES / role_dir / "defaults" / "main.yml").read_text())
-    return defaults.get(var, "")
+    return cast("str", defaults.get(var, ""))
 
 
 def _group_var(var: str) -> str:
@@ -43,7 +44,7 @@ def _group_var(var: str) -> str:
     guardrail must compare *this* value (what actually bakes) against the manifest.
     """
     group_vars = yaml.safe_load(_GROUP_VARS.read_text())
-    return group_vars.get(var, "")
+    return cast("str", group_vars.get(var, ""))
 
 
 # (role directory, role-default var) for the obs stack. The manifest side is reached

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from typing import Any
 
 import yaml
 
@@ -27,18 +28,18 @@ from mqlab.watcherboard import (
 )
 
 
-def _by_title(panels: list[dict], title: str) -> list[dict]:
+def _by_title(panels: list[dict[str, Any]], title: str) -> list[dict[str, Any]]:
     return [p for p in panels if p.get("title") == title]
 
 
-def _thresholds(panel: dict) -> list[dict]:
+def _thresholds(panel: dict[str, Any]) -> list[dict[str, Any]]:
     return panel.get("fieldConfig", {}).get("defaults", {}).get("thresholds", {}).get("steps", [])
 
 
 # A minimal fixture topology: the five commons support groups (infra carries two DNS
 # hosts) + two stacks — native-ha and rdqm, each owning its QM by the short-derived
 # QM name. Both stacks carry site-A + site-B groups so the site split is exercised.
-FIXTURE: dict = {
+FIXTURE: dict[str, Any] = {
     "groups": {
         "infra": ["infra-client", "infra-svc"],
         "obs_box": ["obs"],
@@ -77,11 +78,11 @@ SUPPORT_HOSTS = [
     "app-client",
 ]
 
-EMPTY: dict = {"groups": {}, "svc": {}, "stacks": {}}
+EMPTY: dict[str, Any] = {"groups": {}, "svc": {}, "stacks": {}}
 
 # Edge fixture: a support group present but empty (no rows for it), and a stack that
 # declares no groups (row still present — object-driven).
-EDGE: dict = {
+EDGE: dict[str, Any] = {
     "groups": {
         "infra": ["infra-client", "infra-svc"],
         "obs_box": [],
@@ -94,11 +95,11 @@ EDGE: dict = {
 }
 
 
-def _exprs(panels: list[dict]) -> list[str]:
+def _exprs(panels: list[dict[str, Any]]) -> list[str]:
     return [t["expr"] for p in panels for t in p.get("targets", []) if "expr" in t]
 
 
-def _stripes(panels: list[dict]) -> list[dict]:
+def _stripes(panels: list[dict[str, Any]]) -> list[dict[str, Any]]:
     # the state-only status block that opens each row (a background-coloured stat)
     return [
         p
@@ -107,7 +108,7 @@ def _stripes(panels: list[dict]) -> list[dict]:
     ]
 
 
-def _identity_contents(panels: list[dict]) -> list[str]:
+def _identity_contents(panels: list[dict[str, Any]]) -> list[str]:
     # the column-2 identity tiles render "**name**<br/>…" (#505); the banner ("## …") and the
     # section-header rows are not identity tiles, so filter to text panels starting with "**"
     out: list[str] = []
@@ -119,7 +120,7 @@ def _identity_contents(panels: list[dict]) -> list[str]:
     return out
 
 
-def _row_labels(panels: list[dict]) -> list[str]:
+def _row_labels(panels: list[dict[str, Any]]) -> list[str]:
     # each row's identity is the bold name in its column-2 tile (the stripe is state-only)
     labels: list[str] = []
     for content in _identity_contents(panels):
@@ -392,7 +393,7 @@ def test_status_stripes_carry_no_title_state_only_leftmost_column() -> None:
         assert s["title"] == "", s
 
 
-def _bold_texts(panels: list[dict]) -> str:
+def _bold_texts(panels: list[dict[str, Any]]) -> str:
     return " ".join(_identity_contents(panels))
 
 

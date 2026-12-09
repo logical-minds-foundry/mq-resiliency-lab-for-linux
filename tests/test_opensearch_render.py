@@ -16,6 +16,7 @@ guards the core single-node settings that must survive alongside it.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import jinja2
 import yaml
@@ -28,7 +29,7 @@ INSTALL_TASKS = OPENSEARCH_ROLE / "tasks" / "install.yml"
 CONFIGURE_TASKS = OPENSEARCH_ROLE / "tasks" / "configure.yml"
 
 
-def _load_tasks(path: Path) -> list[dict]:
+def _load_tasks(path: Path) -> list[dict[str, Any]]:
     """Parse an Ansible tasks file into a list of task dicts (fail loud if empty)."""
     tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(tasks, list) and tasks, f"{path} did not parse to a non-empty task list"
@@ -92,7 +93,7 @@ def test_rendered_opensearch_yml_keeps_http_port() -> None:
 # --- JVM-bootstrap cost cuts (#1034, epic .github#198) --------------------------------
 
 
-def _heap_dropin_task(tasks: list[dict]) -> dict:
+def _heap_dropin_task(tasks: list[dict[str, Any]]) -> dict[str, Any]:
     """Find the JVM heap drop-in copy task in install.yml."""
     for task in tasks:
         copy = task.get("ansible.builtin.copy")

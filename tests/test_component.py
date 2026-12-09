@@ -13,7 +13,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -545,8 +545,8 @@ def tarballs(lab: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return ensured
 
 
-def _vars(path: Path) -> dict:
-    data: dict = json.loads(path.read_text())
+def _vars(path: Path) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(path.read_text())
     return data
 
 
@@ -680,7 +680,7 @@ def test_install_not_built_and_dirty_names_commit_then_build(lab: Path, tools: F
 # --- status -------------------------------------------------------------------------------
 
 
-def _ansible_json(hosts: dict[str, dict]) -> list[str]:
+def _ansible_json(hosts: dict[str, dict[str, Any]]) -> list[str]:
     report = {"plays": [{"tasks": [{"hosts": hosts}]}]}
     return ["[WARNING]: noise before the json", *json.dumps(report, indent=1).splitlines()]
 

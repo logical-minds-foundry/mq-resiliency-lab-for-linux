@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any, cast
 
 import jinja2
 import pytest
@@ -109,7 +110,7 @@ def _data_prepper_unit_content() -> str:
     for task in tasks:
         copy = task.get("ansible.builtin.copy", {})
         if copy.get("dest") == "/etc/systemd/system/data-prepper.service":
-            return copy["content"]
+            return cast("str", copy["content"])
     raise AssertionError(
         "data-prepper install.yml no longer has a copy task rendering "
         "/etc/systemd/system/data-prepper.service — has the unit moved?"
@@ -154,7 +155,7 @@ DATA_PREPPER_DEFAULTS = DATA_PREPPER_ROLE / "defaults" / "main.yml"
 DATA_PREPPER_CONFIGURE = DATA_PREPPER_ROLE / "tasks" / "configure.yml"
 
 
-def _data_prepper_context() -> dict:
+def _data_prepper_context() -> dict[str, Any]:
     """The data-prepper role defaults, with their `{{ other_default }}` references resolved.
 
     Rendering from the real defaults (not a hand-copied context) means the tests pin what
@@ -186,7 +187,7 @@ def _render_data_prepper_template(name: str) -> str:
     return env.from_string(source).render(_data_prepper_context())
 
 
-def _data_prepper_pipeline() -> dict:
+def _data_prepper_pipeline() -> dict[str, Any]:
     return yaml.safe_load(_render_data_prepper_template("pipelines.yaml.j2"))["logs-pipeline"]
 
 
@@ -305,7 +306,7 @@ OPENSEARCH_INDEX_TEMPLATE = OPENSEARCH_ROLE / "templates" / "index-template.json
 OPENSEARCH_DEFAULTS = OPENSEARCH_ROLE / "defaults" / "main.yml"
 
 
-def _opensearch_index_mappings() -> dict:
+def _opensearch_index_mappings() -> dict[str, Any]:
     """Render the logs-* index template with the role defaults; return its mappings."""
     defaults = yaml.safe_load(OPENSEARCH_DEFAULTS.read_text(encoding="utf-8"))
     context = {

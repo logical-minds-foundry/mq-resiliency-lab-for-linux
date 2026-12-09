@@ -20,7 +20,7 @@ What this pins (structure only; the behaviour is proven by the cold-rebuild gate
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -55,7 +55,7 @@ def _include_target(task: dict[str, Any]) -> str | None:
     for key in INCLUDE_TASKS:
         if key in task:
             spec = task[key]
-            return spec["file"] if isinstance(spec, dict) else spec
+            return cast("str | None", spec["file"] if isinstance(spec, dict) else spec)
     return None
 
 

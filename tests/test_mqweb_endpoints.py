@@ -5,7 +5,7 @@ import pytest
 from mqlab import mqweb_endpoints as ep
 
 
-def _topo():
+def _topo() -> dict[str, object]:
     return {
         "stacks": {
             "rdqm-rhel": {
@@ -33,7 +33,7 @@ def _topo():
     }
 
 
-def test_vip_stack_yields_both_site_endpoints():
+def test_vip_stack_yields_both_site_endpoints() -> None:
     recs = {r["stack"]: r for r in ep.mqweb_endpoints(_topo())}
     assert recs["rdqm-rhel"]["kind"] == "vip"
     assert recs["rdqm-rhel"]["endpoints"] == {
@@ -42,7 +42,7 @@ def test_vip_stack_yields_both_site_endpoints():
     }
 
 
-def test_native_ha_yields_per_node_endpoints_per_site():
+def test_native_ha_yields_per_node_endpoints_per_site() -> None:
     recs = {r["stack"]: r for r in ep.mqweb_endpoints(_topo())}
     assert recs["nativeha-ubuntu"]["kind"] == "active-instance"
     assert recs["nativeha-ubuntu"]["endpoints"] == {
@@ -51,19 +51,19 @@ def test_native_ha_yields_per_node_endpoints_per_site():
     }
 
 
-def test_svc_sim_is_counterparty_on_net_ext():
+def test_svc_sim_is_counterparty_on_net_ext() -> None:
     recs = {r["stack"]: r for r in ep.mqweb_endpoints(_topo())}
     assert recs["svc-sim"]["kind"] == "counterparty"
     assert recs["svc-sim"]["endpoints"] == {"site-a": ["https://10.60.0.50:9443"]}
 
 
-def test_vip_stack_without_vip_b_raises_dr_invariant():
+def test_vip_stack_without_vip_b_raises_dr_invariant() -> None:
     topo = {"stacks": {"rdqm-rhel": {"qm": {"vip": "10.10.1.100"}}}, "groups": {}, "nodes": {}}
     with pytest.raises(ep.EndpointError, match="must .*publish a VIP on both sites"):
         ep.mqweb_endpoints(topo)
 
 
-def test_native_ha_site_a_only_when_no_peer_group():
+def test_native_ha_site_a_only_when_no_peer_group() -> None:
     topo = {
         "stacks": {"nh": {"cluster_group": "g_a", "groups": ["g_a"], "qm": {}}},
         "groups": {"g_a": ["n1"]},
@@ -73,13 +73,13 @@ def test_native_ha_site_a_only_when_no_peer_group():
     assert recs[0]["endpoints"] == {"site-a": ["https://10.10.1.11:9443"]}
 
 
-def test_stack_without_vip_or_group_raises():
+def test_stack_without_vip_or_group_raises() -> None:
     topo = {"stacks": {"broken": {"qm": {}}}, "groups": {}, "nodes": {}}
     with pytest.raises(ep.EndpointError, match="no vip and no cluster_group"):
         ep.mqweb_endpoints(topo)
 
 
-def test_node_missing_data_nic_raises():
+def test_node_missing_data_nic_raises() -> None:
     topo = {
         "stacks": {"nh": {"cluster_group": "g", "groups": ["g"], "qm": {}}},
         "groups": {"g": ["n1"]},
@@ -89,11 +89,11 @@ def test_node_missing_data_nic_raises():
         ep.mqweb_endpoints(topo)
 
 
-def test_absent_svc_sim_yields_no_counterparty_record():
+def test_absent_svc_sim_yields_no_counterparty_record() -> None:
     assert ep.mqweb_endpoints({"stacks": {}, "groups": {}, "nodes": {}}) == []
 
 
-def test_lab_mqweb_endpoints_reads_real_topology():
+def test_lab_mqweb_endpoints_reads_real_topology() -> None:
     recs = {r["stack"]: r for r in ep.lab_mqweb_endpoints()}
     # Real topology (rdqm vip_b declared in #540): the VIP stack has site-a+site-b.
     assert recs["rdqm-rhel"]["endpoints"]["site-b"] == ["https://10.10.2.100:9443"]

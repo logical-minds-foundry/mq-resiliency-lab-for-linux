@@ -4,15 +4,21 @@
 from __future__ import annotations
 
 import json
+from typing import TYPE_CHECKING, Any
 
 from mqlab.messagingboard import messaging_dashboard_path, render_messaging_board
 
+if TYPE_CHECKING:
+    from pathlib import Path
 
-def _exprs(board: dict) -> list[str]:
+    import pytest
+
+
+def _exprs(board: dict[str, Any]) -> list[str]:
     return [t["expr"] for p in board["panels"] for t in p.get("targets", []) if "expr" in t]
 
 
-def test_board_is_per_stack_parameterized_with_no_cross_stack_leak():
+def test_board_is_per_stack_parameterized_with_no_cross_stack_leak() -> None:
     d = render_messaging_board("nativeha-ubuntu", "NHAU", "NHAUAPP", "SVCQM", "NHAU.SVC.REQUEST")
     blob = json.dumps(d)
     assert d["uid"] == "lab-messaging-nativeha-ubuntu"
@@ -25,7 +31,7 @@ def test_board_is_per_stack_parameterized_with_no_cross_stack_leak():
     )
 
 
-def test_flow_strip_depth_tile_uses_the_per_stack_request_queue():
+def test_flow_strip_depth_tile_uses_the_per_stack_request_queue() -> None:
     # each board's SVC.REQUEST depth reflects THIS stack's own queue on the shared
     # SVCQM, not a summed shared queue (#446 — the observability 1b buys back).
     exprs = _exprs(
@@ -34,7 +40,7 @@ def test_flow_strip_depth_tile_uses_the_per_stack_request_queue():
     assert any('ibmmq_queue_depth{qmgr="SVCQM",queue="NHAU.SVC.REQUEST"}' in e for e in exprs)
 
 
-def test_status_band_is_flow_indicators_not_depth_sum():
+def test_status_band_is_flow_indicators_not_depth_sum() -> None:
     exprs = _exprs(render_messaging_board("s", "S", "APP", "SVC", "S.SVC.REQUEST"))
     assert any("rate(app_roundtrip_total[1m])" in e for e in exprs)  # message rate
     assert any("app_roundtrip_failures_total" in e for e in exprs)  # failure rate + OK%
@@ -46,7 +52,7 @@ def test_status_band_is_flow_indicators_not_depth_sum():
     assert "or vector(100)" not in blob
 
 
-def test_status_band_app_qm_tile_drills_into_the_per_qm_board():
+def test_status_band_app_qm_tile_drills_into_the_per_qm_board() -> None:
     # #489: the App QM status tile links to that stack's per-QM state board.
     d = render_messaging_board("s", "S", "APP", "SVC", "S.SVC.REQUEST")
     app_qm_tile = next(
@@ -56,13 +62,13 @@ def test_status_band_app_qm_tile_drills_into_the_per_qm_board():
     assert links == [{"title": "QM state ↗", "url": "/d/lab-qm-s"}]
 
 
-def test_roundtrip_timeline_uses_the_429_histogram():
+def test_roundtrip_timeline_uses_the_429_histogram() -> None:
     exprs = _exprs(render_messaging_board("s", "S", "APP", "SVC", "S.SVC.REQUEST"))
     assert any("app_roundtrip_latency_ms_bucket" in e for e in exprs)
     assert any("histogram_quantile(0.95" in e for e in exprs)
 
 
-def test_logs_panel_covers_both_app_and_svc_units():
+def test_logs_panel_covers_both_app_and_svc_units() -> None:
     d = render_messaging_board("s", "S", "APP", "SVC", "S.SVC.REQUEST")
     logs = next(p for p in d["panels"] if p["type"] == "logs")
     expr = logs["targets"][0]["expr"]
@@ -71,7 +77,7 @@ def test_logs_panel_covers_both_app_and_svc_units():
     assert "mq-app-requester.*" in expr and "mq-svc-responder.*" in expr
 
 
-def test_board_has_a_per_stack_mq_events_panel():
+def test_board_has_a_per_stack_mq_events_panel() -> None:
     # A dedicated MQ-instrumentation-events panel (#517): the {unit="mq-events"} JSON stream
     # (separate from the logs), scoped to THIS stack's objects via eventSource.objectName.
     d = render_messaging_board("nativeha-ubuntu", "NHAU", "NHAUAPP", "SVCQM", "NHAU.SVC.REQUEST")
@@ -93,23 +99,23 @@ def test_board_has_a_per_stack_mq_events_panel():
     assert "NHAUAPP" not in other_ev["targets"][0]["expr"]
 
 
-def test_flow_strip_channel_tiles_use_status_squash():
+def test_flow_strip_channel_tiles_use_status_squash() -> None:
     exprs = _exprs(render_messaging_board("s", "S", "APP", "SVC", "S.SVC.REQUEST"))
     assert any('ibmmq_channel_status_squash{qmgr="APP",channel="APP.SVRCONN"}' in e for e in exprs)
     assert any('ibmmq_channel_status_squash{qmgr="SVC",channel="SVC.SVRCONN"}' in e for e in exprs)
 
 
-def test_drilldown_seam_links_queue_and_channel_rows():
+def test_drilldown_seam_links_queue_and_channel_rows() -> None:
     blob = json.dumps(render_messaging_board("s", "S", "APP", "SVC", "S.SVC.REQUEST"))
     assert "/d/lab-messaging-queue?var-queue=" in blob
     assert "/d/lab-messaging-channel?var-channel=" in blob
 
 
-def test_dashboard_path_is_per_stack():
+def test_dashboard_path_is_per_stack() -> None:
     assert messaging_dashboard_path("nativeha-ubuntu").name == "lab-messaging-nativeha-ubuntu.json"
 
 
-def _stack_cfg(short, provision):
+def _stack_cfg(short: str, provision: str | None) -> dict[str, object]:
     return {
         "mechanism": "native-ha",
         "os_family": "ubuntu",
@@ -120,7 +126,9 @@ def _stack_cfg(short, provision):
     }
 
 
-def test_write_messaging_dashboards_renders_provisioned_stacks_only(monkeypatch, tmp_path):
+def test_write_messaging_dashboards_renders_provisioned_stacks_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     import mqlab.messagingboard as mb
     import mqlab.stacks as stacks_mod
 

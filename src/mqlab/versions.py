@@ -699,7 +699,7 @@ def _components(raw: Any, where: str) -> tuple[str, ...]:
             f"{where}: unknown component {', '.join(missing)} (no {root}/<name>/pyproject.toml) "
             f"— {_CATALOG_FIX}"
         )
-    return tuple(raw)
+    return tuple(c for c in raw if isinstance(c, str))
 
 
 def _runtime(raw: Any) -> RuntimePin:

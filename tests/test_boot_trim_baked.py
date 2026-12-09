@@ -53,7 +53,7 @@ def _iter_tasks(node: Any) -> Any:
                 yield from _iter_tasks(node[key])
 
 
-def _role_includes(node: Any, role: str) -> list[dict]:
+def _role_includes(node: Any, role: str) -> list[dict[str, Any]]:
     found = []
     for task in _iter_tasks(node):
         for verb in ("ansible.builtin.include_role", "ansible.builtin.import_role"):
@@ -63,23 +63,23 @@ def _role_includes(node: Any, role: str) -> list[dict]:
     return found
 
 
-def _plays(stem: str) -> list[dict]:
+def _plays(stem: str) -> list[dict[str, Any]]:
     plays = yaml.safe_load((ANSIBLE / f"bake-{stem}.yml").read_text(encoding="utf-8"))
     assert isinstance(plays, list) and plays
     return plays
 
 
-def _tasks(role: Path) -> list[dict]:
+def _tasks(role: Path) -> list[dict[str, Any]]:
     tasks = yaml.safe_load((role / "tasks" / "main.yml").read_text(encoding="utf-8"))
     assert isinstance(tasks, list) and tasks
     return tasks
 
 
-def _defaults(role: Path) -> dict:
+def _defaults(role: Path) -> dict[str, Any]:
     return yaml.safe_load((role / "defaults" / "main.yml").read_text(encoding="utf-8"))
 
 
-def _task(role: Path, fragment: str) -> dict:
+def _task(role: Path, fragment: str) -> dict[str, Any]:
     return next(t for t in _tasks(role) if fragment in t.get("name", ""))
 
 
@@ -91,7 +91,7 @@ def _split() -> tuple[dict[str, str], dict[str, str]]:
     return ubuntu, rhel
 
 
-def _trim_play(box: str, plays: list[dict]) -> dict:
+def _trim_play(box: str, plays: list[dict[str, Any]]) -> dict[str, Any]:
     """The #1250 trim play: the last play that does anything to the image. Only the
     read-only #1265 bake-dirs-guard play may follow it (it must check the purged result)."""
     assert len(plays) >= 2, f"{box}: expected the trim play and the #1265 guard play"
@@ -160,7 +160,7 @@ def test_cloud_init_dropin_trims_to_growpart_and_resizefs() -> None:
     assert defaults["cloud_init_trim_conf"].endswith(".cfg")
 
 
-def _ci_vars(release: str) -> dict:
+def _ci_vars(release: str) -> dict[str, Any]:
     """cloud-init-trim's per-OS-version vars file (loaded via ansible/tasks/os-vars.yml)."""
     path = CI_ROLE / "vars" / f"Ubuntu-{release}.yml"
     return yaml.safe_load(path.read_text(encoding="utf-8"))

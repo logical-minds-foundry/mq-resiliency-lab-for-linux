@@ -13,7 +13,7 @@ import json
 import pathlib
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 from rich.console import Console
@@ -78,7 +78,7 @@ def _extra_vars(command: Command) -> dict[str, str]:
     argv = command.argv
     assert argv[:2] == ["ansible-playbook", "host-starvation.yml"]
     assert argv[2] == "-e"
-    return json.loads(argv[3])
+    return cast("dict[str, str]", json.loads(argv[3]))
 
 
 # --- CLI wiring ------------------------------------------------------------------------
@@ -159,7 +159,7 @@ def _search_patterns() -> list[str]:
     count = next(t for t in read["tasks"] if "ansible.builtin.set_fact" in t)
     found = re.findall(r"select\('search', '([^']+)'\)", " ".join(count["vars"].values()))
     assert len(found) == 2
-    return found
+    return cast("list[str]", found)
 
 
 # Real kernel lines from the #1602 incidents (nha-ubuntu-a1 and obs, 2026-10-17).

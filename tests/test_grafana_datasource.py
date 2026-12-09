@@ -21,6 +21,7 @@ guard would not catch any of those.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import jinja2
 import yaml
@@ -34,7 +35,7 @@ TEMPLATE = REPO_ROOT / "ansible" / "roles" / "grafana" / "templates" / "datasour
 _MGMT_IP = "localhost"
 
 
-def _render() -> dict:
+def _render() -> dict[str, Any]:
     """Render the datasource template with a representative context and parse the YAML."""
     env = jinja2.Environment(
         trim_blocks=True,
@@ -47,7 +48,7 @@ def _render() -> dict:
     return yaml.safe_load(rendered)
 
 
-def _by_name(entries: list[dict]) -> dict[str, dict]:
+def _by_name(entries: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {e["name"]: e for e in entries}
 
 

@@ -8,6 +8,7 @@ import pathlib
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import jinja2
 import yaml
@@ -44,25 +45,25 @@ _ITEMS = {
 }
 
 
-def _plays() -> list[dict]:
+def _plays() -> list[dict[str, Any]]:
     return yaml.safe_load(PLAYBOOK.read_text())
 
 
-def _capture_play() -> dict:
+def _capture_play() -> dict[str, Any]:
     [play] = [p for p in _plays() if p.get("hosts") == "rdqm_a:rdqm_b"]
     return play
 
 
-def _module(task: dict) -> str:
+def _module(task: dict[str, Any]) -> str:
     return next(k for k in task if k.startswith("ansible.builtin."))
 
 
-def _body(task: dict) -> str:
+def _body(task: dict[str, Any]) -> str:
     return str(task.get("ansible.builtin.shell") or task.get("ansible.builtin.command") or "")
 
 
-def _is_write(task: dict) -> bool:
-    return task.get("delegate_to") == "localhost" and _module(task) in _CONTROLLER_WRITES
+def _is_write(task: dict[str, Any]) -> bool:
+    return bool(task.get("delegate_to") == "localhost" and _module(task) in _CONTROLLER_WRITES)
 
 
 def _redact(text: str) -> str:
@@ -150,14 +151,14 @@ def test_capture_preflight_checks_rdqm_health_and_fresh_output() -> None:
     assert "does not exist" in names  # never merge into an older capture tree
 
 
-def _copy_task() -> dict:
+def _copy_task() -> dict[str, Any]:
     [write] = [
         t for t in _capture_play()["tasks"] if _is_write(t) and _module(t) == "ansible.builtin.copy"
     ]
     return write
 
 
-def _nonempty_check() -> dict:
+def _nonempty_check() -> dict[str, Any]:
     [check] = [t for t in _capture_play()["tasks"] if t["name"].startswith("check - every capture")]
     return check
 
@@ -177,7 +178,7 @@ def test_capture_writes_every_item_once() -> None:
 # --- #1600: rdqmstatus reports on stderr; no item may silently lose a stream or come out empty.
 
 
-def _task_by_register(reg: str) -> dict:
+def _task_by_register(reg: str) -> dict[str, Any]:
     [task] = [t for t in _capture_play()["tasks"] if t.get("register") == reg]
     return task
 
@@ -375,7 +376,7 @@ def test_key_block_redaction_leaves_keyless_text_unchanged() -> None:
     assert _key_redact(sample) == sample
 
 
-def _task_by_name(prefix: str) -> dict:
+def _task_by_name(prefix: str) -> dict[str, Any]:
     [task] = [t for t in _capture_play()["tasks"] if t["name"].startswith(prefix)]
     return task
 

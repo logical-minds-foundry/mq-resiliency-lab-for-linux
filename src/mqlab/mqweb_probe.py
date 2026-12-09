@@ -35,7 +35,7 @@ import base64
 import json
 import ssl
 import urllib.request
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 from urllib.error import HTTPError
 
 if TYPE_CHECKING:
@@ -116,7 +116,7 @@ def _records(body: bytes) -> list[dict[str, object]] | None:
     recs = doc.get("qmgr") if isinstance(doc, dict) else None
     if not isinstance(recs, list) or not all(isinstance(r, dict) for r in recs):
         return None
-    return recs
+    return cast("list[dict[str, object]]", recs)
 
 
 def qm_state(

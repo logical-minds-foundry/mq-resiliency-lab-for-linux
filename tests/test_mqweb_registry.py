@@ -14,6 +14,7 @@ Pins the security model the mqweb role renders:
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import jinja2
 import yaml
@@ -31,7 +32,7 @@ _TRUTHY = {"true", "yes", "1"}
 ENCODED = {"mqadmin": "{aes}AAA", "mqreadonly": "{aes}BBB", "mqoperator": "{aes}CCC"}
 
 
-def _defaults() -> dict:
+def _defaults() -> dict[str, Any]:
     return yaml.safe_load(DEFAULTS.read_text(encoding="utf-8"))
 
 
@@ -53,13 +54,13 @@ def _render(**overrides: object) -> str:
     return env.get_template(TEMPLATE.name).render(**ctx)
 
 
-def _tasks(path: Path) -> list[dict]:
+def _tasks(path: Path) -> list[dict[str, Any]]:
     tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(tasks, list) and tasks, f"{path} did not parse to a non-empty task list"
     return tasks
 
 
-def _index_of(tasks: list[dict], name_substr: str) -> int:
+def _index_of(tasks: list[dict[str, Any]], name_substr: str) -> int:
     for i, task in enumerate(tasks):
         if name_substr in (task.get("name") or ""):
             return i
@@ -176,7 +177,7 @@ def test_encode_runs_after_the_keystore_stash_and_before_the_registry() -> None:
     assert dest == "{{ mqweb_server_dir }}/mqwebuser.xml"
 
 
-def _security_utility_tasks() -> list[dict]:
+def _security_utility_tasks() -> list[dict[str, Any]]:
     return [
         t
         for t in _tasks(ENCODE_TASKS)

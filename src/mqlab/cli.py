@@ -2508,7 +2508,7 @@ _Rpo0DrillOpt = Annotated[
 def _dr_impl(stack: Stack, verb: str) -> tuple[str, str, bool]:
     # Resolve the stack's dr-<verb> into (kind, value, rpo0). Every malformed shape is a
     # clean exit-2 naming the stack and the topology, never a traceback or a guess.
-    impl = dict(stack.verbs.get(f"dr-{verb}") or {})
+    impl: dict[str, object] = dict(stack.verbs.get(f"dr-{verb}") or {})
     if not impl:
         typer.echo(f"dr {verb}: stack {stack.name} does not declare a dr-{verb} verb", err=True)
         raise typer.Exit(code=2)
