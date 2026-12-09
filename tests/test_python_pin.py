@@ -72,7 +72,9 @@ def test_requires_python_floor_matches_launcher() -> None:
 
 def _ty_python_version(pp: dict[str, Any]) -> str | None:
     # ty infers the target from the venv interpreter (the floor) unless pinned.
-    return pp.get("tool", {}).get("ty", {}).get("environment", {}).get("python-version")
+    environment: dict[str, Any] = pp.get("tool", {}).get("ty", {}).get("environment", {})
+    version: str | None = environment.get("python-version")
+    return version
 
 
 def test_ruff_and_ty_target_the_floor() -> None:
