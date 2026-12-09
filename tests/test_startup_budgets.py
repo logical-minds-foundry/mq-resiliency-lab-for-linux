@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any, cast
 
 import yaml
 
@@ -46,7 +47,7 @@ LOGSEARCH_BUDGET_SECONDS = 2400
 MQWEB_READINESS_TIMEOUT = 300
 
 
-def _load_tasks(path: Path) -> list[dict]:
+def _load_tasks(path: Path) -> list[dict[str, Any]]:
     """Parse an Ansible tasks file into a list of task dicts (fail loud if empty)."""
     tasks = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(tasks, list) and tasks, f"{path} did not parse to a non-empty task list"
@@ -58,7 +59,7 @@ def _unit_content(path: Path, dest: str) -> str:
     for task in _load_tasks(path):
         copy = task.get("ansible.builtin.copy", {})
         if isinstance(copy, dict) and copy.get("dest") == dest:
-            return copy["content"]
+            return cast("str", copy["content"])
     raise AssertionError(f"{path} has no copy task rendering {dest} — has the unit moved? (#1162)")
 
 

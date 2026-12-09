@@ -11,7 +11,7 @@ from __future__ import annotations
 import dataclasses
 import io
 import os
-from typing import TYPE_CHECKING, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
 
 import pytest
 import typer
@@ -23,7 +23,7 @@ from mqlab.box import (  # captured before conftest's _neutralize_box_gc autouse
     gc_orphaned_images_best_effort as _real_gc_best_effort,
 )
 from mqlab.hostfacts import AARCH64, X86_64, HostFacts
-from mqlab.orchestrator import StepFailedError
+from mqlab.orchestrator import CommandStep, StepFailedError
 from mqlab.render import Renderer
 from mqlab.retired_boxes import RETIRED_BOX_NAMES
 from mqlab.runner import Command
@@ -552,7 +552,7 @@ def _reuse(name: str) -> box.BoxDecision:
     )
 
 
-def _stub_build_env(monkeypatch: pytest.MonkeyPatch, steps_sink: list[object]) -> None:
+def _stub_build_env(monkeypatch: pytest.MonkeyPatch, steps_sink: list[CommandStep]) -> None:
     monkeypatch.setattr(box, "probe", lambda: _FACTS)
     monkeypatch.setattr(box, "ensure_resolved", lambda: None)
     monkeypatch.setattr(box, "box_decision", _reuse)  # the base box dep: cached, no DVD
@@ -568,7 +568,7 @@ def test_build_boxes_renders_resolved_topology(monkeypatch: pytest.MonkeyPatch) 
     # #737: box build must render build/work/lab/topology.resolved.yaml before the
     # builder's final `vagrant box add` loads the Vagrantfile (which guards on it) —
     # standalone `box build` otherwise dies at box registration on a fresh checkout.
-    called: list = []
+    called: list[bool] = []
     monkeypatch.setattr(box, "probe", lambda: _FACTS)
     monkeypatch.setattr(box, "ensure_resolved", lambda: called.append(True))
     monkeypatch.setattr(box, "box_decision", _reuse)
@@ -579,7 +579,7 @@ def test_build_boxes_renders_resolved_topology(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_build_boxes_force_adds_rebuild_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: list = []
+    captured: list[CommandStep] = []
     _stub_build_env(monkeypatch, captured)
     box.build_boxes(["mq-rdqm-rhel9"], force=True)
     base, fat = (step.command.argv for step in captured)
@@ -590,7 +590,7 @@ def test_build_boxes_force_adds_rebuild_flag(monkeypatch: pytest.MonkeyPatch) ->
 def test_build_passes_catalog_flags(monkeypatch: pytest.MonkeyPatch) -> None:
     # Plan T4 Step 1: the builder argv carries the catalog's base box, bake stem and OS
     # pin (read from the catalog, never a hard-coded version).
-    captured: list = []
+    captured: list[CommandStep] = []
     _stub_build_env(monkeypatch, captured)
     box.build_boxes(["mq-nativeha-ubuntu24"], force=False)
     argv = captured[-1].command.argv
@@ -601,7 +601,7 @@ def test_build_passes_catalog_flags(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_build_boxes_non_force_omits_rebuild_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: list = []
+    captured: list[CommandStep] = []
     _stub_build_env(monkeypatch, captured)
     box.build_boxes(["mq-rdqm-rhel9"], force=False)
     argv = captured[-1].command.argv
@@ -653,7 +653,7 @@ def test_select_boxes_unknown_name_exits_2() -> None:
 
 
 def test_box_build_verb_issues_non_force(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: dict = {}
+    calls: dict[str, Any] = {}
     monkeypatch.setattr(
         cli.box, "build_boxes", lambda names, *, force: calls.update(names=names, force=force)
     )
@@ -663,7 +663,7 @@ def test_box_build_verb_issues_non_force(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_box_rebuild_verb_issues_force(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: dict = {}
+    calls: dict[str, Any] = {}
     monkeypatch.setattr(
         cli.box, "build_boxes", lambda names, *, force: calls.update(names=names, force=force)
     )
@@ -673,7 +673,7 @@ def test_box_rebuild_verb_issues_force(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_box_build_all_targets_whole_fleet(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: dict = {}
+    calls: dict[str, Any] = {}
     monkeypatch.setattr(
         cli.box, "build_boxes", lambda names, *, force: calls.update(names=names, force=force)
     )
@@ -801,7 +801,7 @@ def test_box_clean_all_without_flag_exits_2_and_removes_nothing(
 
 
 def test_box_clean_all_with_flag_cleans_whole_fleet(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: dict = {}
+    seen: dict[str, Any] = {}
 
     def _fake_clean(names: list[str]) -> list[str]:
         seen["names"] = names
@@ -815,7 +815,7 @@ def test_box_clean_all_with_flag_cleans_whole_fleet(monkeypatch: pytest.MonkeyPa
 
 
 def test_box_clean_single_named_box_no_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: dict = {}
+    seen: dict[str, Any] = {}
 
     def _fake_clean(names: list[str]) -> list[str]:
         seen["names"] = names
@@ -1350,7 +1350,7 @@ def test_gc_summary_dry_run_verb() -> None:
 def test_build_boxes_gcs_orphaned_images_after_bake(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    captured: list = []
+    captured: list[CommandStep] = []
     _stub_build_env(monkeypatch, captured)
     gc = box.GcResult(
         deleted=["old_box.img"],
@@ -1444,7 +1444,7 @@ def test_gc_drops_every_image_of_a_retired_box(monkeypatch: pytest.MonkeyPatch) 
 def test_box_gc_verb_reports_retired_then_orphans(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(box, "clean_retired", lambda *, dry_run: ["pcmk-ubuntu"])
     monkeypatch.setattr(box, "clean_retired_cache", lambda *, dry_run: ["/c/pcmk-ubuntu.box"])
-    seen: dict = {}
+    seen: dict[str, Any] = {}
 
     def _gc(*, dry_run: bool, dead_stems: frozenset[str]) -> box.GcResult:
         seen["dry_run"] = dry_run
@@ -1744,7 +1744,7 @@ def test_box_gc_unreferenced_verb_feeds_dead_stems_to_the_volume_pass(
     monkeypatch.setattr(box, "clean_retired", lambda *, dry_run: [])
     monkeypatch.setattr(box, "clean_retired_cache", lambda *, dry_run: [])
     found = box.UnreferencedBox("infra-ubuntu24", True, (), True)
-    seen: dict = {}
+    seen: dict[str, Any] = {}
 
     def _unref(*, dry_run: bool) -> box.UnreferencedResult:
         seen["unref_dry_run"] = dry_run
@@ -1797,7 +1797,7 @@ def test_box_build_config_builds_the_build_files_boxes(
     config = tmp_path / "rhel.yaml"
     config.write_text("os: rhel:9\n")
     monkeypatch.setattr(cli, "probe", lambda: _FACTS)
-    calls: dict = {}
+    calls: dict[str, Any] = {}
     monkeypatch.setattr(
         box, "build_boxes", lambda names, *, force: calls.update(names=names, force=force)
     )
@@ -1849,7 +1849,7 @@ def test_stage_rhel_dvd_stages_each_iso(monkeypatch: pytest.MonkeyPatch, tmp_pat
             pauser=_NoPause(),
         ),
     )
-    seen: list = []
+    seen: list[CommandStep] = []
     monkeypatch.setattr(cli, "run_steps", lambda steps, **kw: seen.extend(steps))
     cli._stage_rhel_dvd(["a.iso", "b.iso"])
     assert [s.command.argv[-2:] for s in seen] == [["--iso", "a.iso"], ["--iso", "b.iso"]]

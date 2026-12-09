@@ -9,13 +9,14 @@ a behaviour change this epic defers (spec §1.2, §3).
 from __future__ import annotations
 
 import tomllib
+from typing import Any
 
 from mqlab.paths import repo_root
 
 LOCK = repo_root() / "components" / "mq-resiliency-clients" / "uv.lock"
 
 
-def _packages() -> dict[str, dict]:
+def _packages() -> dict[str, dict[str, Any]]:
     return {p["name"]: p for p in tomllib.loads(LOCK.read_text())["package"]}
 
 

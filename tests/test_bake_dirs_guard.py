@@ -21,7 +21,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -43,7 +43,7 @@ def _yaml(path: Path) -> Any:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def _defaults(role: str) -> dict:
+def _defaults(role: str) -> dict[str, Any]:
     return _yaml(ROLES / role / "defaults" / "main.yml")
 
 
@@ -70,7 +70,7 @@ def _guard_list(box: str, stem: str) -> list[str]:
     (task,) = _role_includes(_plays(stem)[-1], "bake-dirs-guard")
     dirs = (task.get("vars") or {}).get("bake_dirs_guard_required")
     assert isinstance(dirs, list) and dirs, f"{box}: the guard play needs a non-empty list"
-    return dirs
+    return cast("list[str]", dirs)
 
 
 def _install_halves(stem: str) -> set[str]:
@@ -97,7 +97,7 @@ def test_grafana_dropin_dir_is_one_variable() -> None:
 def test_grafana_configure_creates_the_dropin_dir_before_any_dropin() -> None:
     tasks = _yaml(GRAFANA / "tasks" / "configure.yml")
 
-    def _target(task: dict) -> str:
+    def _target(task: dict[str, Any]) -> str:
         for verb in ("ansible.builtin.copy", "ansible.builtin.template", "ansible.builtin.file"):
             spec = task.get(verb) or {}
             if "dest" in spec or "path" in spec:

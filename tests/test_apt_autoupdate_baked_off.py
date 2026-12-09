@@ -65,13 +65,13 @@ def _includes_role(path: Path, role: str) -> bool:
     return False
 
 
-def _role_tasks() -> list[dict]:
+def _role_tasks() -> list[dict[str, Any]]:
     tasks = yaml.safe_load((ROLE / "tasks" / "main.yml").read_text(encoding="utf-8"))
     assert isinstance(tasks, list) and tasks
     return tasks
 
 
-def _defaults() -> dict:
+def _defaults() -> dict[str, Any]:
     return yaml.safe_load((ROLE / "defaults" / "main.yml").read_text(encoding="utf-8"))
 
 

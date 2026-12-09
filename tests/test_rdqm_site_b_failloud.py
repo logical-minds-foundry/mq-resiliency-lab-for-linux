@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -121,7 +122,7 @@ def test_create_does_not_mask_the_site_b_status_call() -> None:
 # --- rdqm-active-node role: refuse while site B is live ---------------------------------
 
 
-def _role_tasks() -> list[dict]:
+def _role_tasks() -> list[dict[str, Any]]:
     return yaml.safe_load(ROLE.read_text(encoding="utf-8"))
 
 

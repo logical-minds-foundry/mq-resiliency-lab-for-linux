@@ -36,7 +36,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -231,7 +231,9 @@ def _walk_entry(name: str) -> tuple[Walk, frozenset[str]]:
     walk = walk_playbook(ANSIBLE / name, ANSIBLE, bake, Walk(marker))
     if bake:
         return walk, frozenset({BAKE_GROUP})
-    return walk, frozenset().union(*(groups for _, _, groups in walk.installs))
+    return walk, cast(
+        "frozenset[str]", frozenset().union(*(groups for _, _, groups in walk.installs))
+    )
 
 
 @pytest.mark.parametrize("entry", sorted(ENTRIES))

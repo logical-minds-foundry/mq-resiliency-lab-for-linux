@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from mqlab.messagingboard import messaging_dashboard_path, render_messaging_board
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     import pytest
 
 
-def _exprs(board: dict) -> list[str]:
+def _exprs(board: dict[str, Any]) -> list[str]:
     return [t["expr"] for p in board["panels"] for t in p.get("targets", []) if "expr" in t]
 
 

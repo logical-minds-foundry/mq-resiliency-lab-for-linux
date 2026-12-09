@@ -67,7 +67,7 @@ def test_target_arch_maps_host_machine(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_ensure_returns_cached_binary_without_building(tmp_path: Path) -> None:
-    calls: list[tuple] = []
+    calls: list[tuple[object, ...]] = []
     out = mqexporter.ensure_mq_exporter_binary(
         tmp_path,
         _VER,
@@ -79,7 +79,7 @@ def test_ensure_returns_cached_binary_without_building(tmp_path: Path) -> None:
 
 
 def test_ensure_builds_once_on_cache_miss(tmp_path: Path) -> None:
-    calls: list[tuple] = []
+    calls: list[tuple[object, ...]] = []
     out = mqexporter.ensure_mq_exporter_binary(
         tmp_path,
         _VER,

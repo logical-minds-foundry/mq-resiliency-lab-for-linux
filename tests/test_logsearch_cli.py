@@ -11,7 +11,7 @@ never fabricated here.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Never, Self
+from typing import TYPE_CHECKING, Any, Never, Self
 
 import pytest
 from typer.testing import CliRunner
@@ -335,7 +335,7 @@ def test_snapshot_triggers_api_then_fetches_to_state(
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     calls: dict[str, object] = {}
 
-    def fake_put(url: str, body: dict | None = None) -> dict[str, object]:
+    def fake_put(url: str, body: dict[str, Any] | None = None) -> dict[str, object]:
         calls["put"] = url
         return {"snapshot": {"snapshot": "snap-x", "state": "SUCCESS"}}
 
@@ -369,7 +369,7 @@ def test_restore_uses_latest_when_no_snapshot_given(
 
     posted: dict[str, object] = {}
 
-    def fake_post(url: str, body: dict | None = None) -> dict[str, object]:
+    def fake_post(url: str, body: dict[str, Any] | None = None) -> dict[str, object]:
         posted["url"] = url
         return {"accepted": True}
 

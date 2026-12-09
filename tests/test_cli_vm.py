@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import io
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import typer
@@ -137,7 +137,7 @@ def test_ensure_local_boxes_delegates_to_build_core(
 ) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_resolved(tmp_path, "nodes:\n  rdqm-a1: {box: rhel/9-x86_64}\n")
-    calls: dict = {}
+    calls: dict[str, Any] = {}
     monkeypatch.setattr(
         cli.box, "build_boxes", lambda names, *, force: calls.update(names=names, force=force)
     )
@@ -150,7 +150,7 @@ def test_ensure_local_boxes_noop_when_no_local_box(
 ) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _seed_resolved(tmp_path, "nodes:\n  obs: {box: cloud-image/ubuntu-24.04}\n")
-    built: list = []
+    built: list[list[str]] = []
     monkeypatch.setattr(cli.box, "build_boxes", lambda names, *, force: built.append(names))
     _real_ensure_local_boxes(["obs"])  # no local box + no dvd -> no build, no staging
     assert built == []
@@ -186,7 +186,7 @@ def test_ensure_local_boxes_dvd_only_skips_build(
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     # a (hypothetical) cloud box with a dvd -> no local box to build, but the dvd is staged
     _seed_resolved(tmp_path, "nodes:\n  n1: {box: cloud-image/ubuntu-24.04, dvd: /pool/x.iso}\n")
-    built: list = []
+    built: list[list[str]] = []
     monkeypatch.setattr(cli.box, "build_boxes", lambda names, *, force: built.append(names))
     runner = RecordingRunner(results=[ScriptedResult([])])
     monkeypatch.setattr(cli, "build_deps", lambda verb, ts: _deps(runner, _NoPause()))

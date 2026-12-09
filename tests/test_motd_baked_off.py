@@ -19,7 +19,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -76,17 +76,17 @@ def _includes_role(path: Path, role: str) -> bool:
     return False
 
 
-def _role_tasks() -> list[dict]:
+def _role_tasks() -> list[dict[str, Any]]:
     tasks = yaml.safe_load((ROLE / "tasks" / "main.yml").read_text(encoding="utf-8"))
     assert isinstance(tasks, list) and tasks
     return tasks
 
 
-def _defaults() -> dict:
+def _defaults() -> dict[str, Any]:
     return yaml.safe_load((ROLE / "defaults" / "main.yml").read_text(encoding="utf-8"))
 
 
-def _task(fragment: str) -> dict:
+def _task(fragment: str) -> dict[str, Any]:
     return next(t for t in _role_tasks() if fragment in t.get("name", ""))
 
 
@@ -94,11 +94,14 @@ def _apply_replace(text: str) -> str:
     """Mimic ansible.builtin.replace: re.sub with re.MULTILINE over the whole file."""
     spec = _task("comment out the pam_motd")["ansible.builtin.replace"]
     assert spec["regexp"] == "{{ motd_off_active_regex }}"
-    return re.compile(_defaults()["motd_off_active_regex"], re.MULTILINE).sub(spec["replace"], text)
+    return cast(
+        "str",
+        re.compile(_defaults()["motd_off_active_regex"], re.MULTILINE).sub(spec["replace"], text),
+    )
 
 
 def _active(text: str) -> list[str]:
-    return re.findall(_defaults()["motd_off_active_regex"], text, re.MULTILINE)
+    return cast("list[str]", re.findall(_defaults()["motd_off_active_regex"], text, re.MULTILINE))
 
 
 def test_every_ubuntu_bake_includes_the_role_and_no_rhel_bake_does() -> None:

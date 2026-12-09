@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import jinja2
 import yaml
@@ -33,7 +33,7 @@ TCP:
 
 def _settings() -> list[dict[str, str]]:
     defaults = yaml.safe_load((ROLE / "defaults" / "main.yml").read_text())
-    return defaults["mq_qmgr_qmini_settings"]
+    return cast("list[dict[str, str]]", defaults["mq_qmgr_qmini_settings"])
 
 
 def _tasks() -> list[dict[str, Any]]:

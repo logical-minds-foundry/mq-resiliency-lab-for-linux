@@ -77,7 +77,7 @@ def test_build_failure_exits_1_naming_the_component(
 def test_status_renders_every_component_by_default(
     known: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seen: list = []
+    seen: list[tuple[list[str], list[str]]] = []
 
     def render(names: list[str], _runner: object, hosts: list[str]) -> str:
         seen.append((names, hosts))
@@ -91,7 +91,7 @@ def test_status_renders_every_component_by_default(
 
 
 def test_status_named(known: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list = []
+    seen: list[list[str]] = []
     monkeypatch.setattr(
         component, "render_status", lambda names, _r, hosts: seen.append(names) or "T"
     )
@@ -121,7 +121,7 @@ def test_status_error_exits_1(known: None, monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_install_passes_hosts_and_version(known: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list = []
+    seen: list[tuple[str, list[str], object]] = []
     monkeypatch.setattr(
         component, "install", lambda name, hosts, **kw: seen.append((name, hosts, kw["wanted"]))
     )
@@ -131,7 +131,7 @@ def test_install_passes_hosts_and_version(known: None, monkeypatch: pytest.Monke
 
 
 def test_install_defaults_to_heads_artifact(known: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: list = []
+    seen: list[object] = []
     monkeypatch.setattr(component, "install", lambda name, hosts, **kw: seen.append(kw["wanted"]))
     assert runner.invoke(cli.app, ["component", "install", "beta", "--host", "a1"]).exit_code == 0
     assert seen == [None]

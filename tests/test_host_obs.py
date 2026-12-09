@@ -16,6 +16,7 @@ masked.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -25,7 +26,7 @@ RETIRED = ["lab-net-state", "lab-relay-heal"]
 RESET_FAILED_GUARD = "_reset_failed.rc != 0 and 'not loaded' not in _reset_failed.stderr"
 
 
-def _play() -> dict:
+def _play() -> dict[str, Any]:
     (play,) = yaml.safe_load((ANSIBLE / "host-obs.yml").read_text(encoding="utf-8"))
     return play
 

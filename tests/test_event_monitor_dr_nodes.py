@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -60,7 +60,7 @@ def _is_host_prep(task: dict[str, Any]) -> bool:
     for verb in _ROLE_VERBS:
         spec = task.get(verb)
         if isinstance(spec, dict) and spec.get("name") == "mq-event-monitor":
-            return spec.get("tasks_from", "main") == "main" and "when" not in task
+            return bool(spec.get("tasks_from", "main") == "main" and "when" not in task)
     return False
 
 
@@ -99,7 +99,9 @@ def _plays(provision: Path) -> list[dict[str, Any]]:
 
 def _targets(play: dict[str, Any], groups: set[str]) -> set[str]:
     """The stack groups a play's `hosts:` names, with dr_enabled at its default (true)."""
-    return set(re.findall(r"[a-z][a-z0-9_]*", str(play.get("hosts", "")))) & groups
+    return cast(
+        "set[str]", set(re.findall(r"[a-z][a-z0-9_]*", str(play.get("hosts", "")))) & groups
+    )
 
 
 def _stacks() -> dict[str, dict[str, Any]]:

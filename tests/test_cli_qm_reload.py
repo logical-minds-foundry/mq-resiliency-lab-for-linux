@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import io
 import pathlib
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from rich.console import Console
@@ -264,12 +264,12 @@ def test_native_ha_and_rdqm_stacks_run_the_reload_playbook() -> None:
 # --- the playbook and role: IBM-documented commands only, fail loud --------------------
 
 
-def _tasks(name: str) -> list[dict]:
+def _tasks(name: str) -> list[dict[str, Any]]:
     return yaml.safe_load((_ROLE / name).read_text())
 
 
-def _flatten(tasks: list[dict]) -> list[dict]:
-    out: list[dict] = []
+def _flatten(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
     for task in tasks:
         out.append(task)
         out.extend(_flatten(task.get("block", [])))
