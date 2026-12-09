@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import shlex
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -46,7 +46,7 @@ def _real(stack_name: str) -> e2e.E2EParams:
         ("rdqm-rhel", "RDQMAPP", "rdqm-vip-a.client.com(1414),rdqm-vip-b.client.com(1414)"),
     ],
 )
-def test_derive_per_stack_from_committed_sources(stack_name, qm, conn):
+def test_derive_per_stack_from_committed_sources(stack_name: str, qm: str, conn: str) -> None:
     params = _real(stack_name)
     assert params == e2e.E2EParams(
         host="app-client",
@@ -59,13 +59,13 @@ def test_derive_per_stack_from_committed_sources(stack_name, qm, conn):
     )
 
 
-def test_role_tls_default_is_true():
+def test_role_tls_default_is_true() -> None:
     # derive() treats an unset app_tls as true, mirroring the role default; bind it.
     defaults = yaml.safe_load(repo_root().joinpath("ansible", *e2e.ROLE_DEFAULTS).read_text())
     assert defaults["app_requester_tls"] == "{{ app_tls | default(true) }}"
 
 
-def test_requester_constants_match_the_committed_unit():
+def test_requester_constants_match_the_committed_unit() -> None:
     unit = (
         repo_root() / "components/mq-resiliency-clients/systemd/mq-app-requester.service"
     ).read_text()
@@ -73,7 +73,7 @@ def test_requester_constants_match_the_committed_unit():
     assert f"ExecStart={e2e.REQUESTER_BIN} " in unit
 
 
-def test_remote_command_with_tls():
+def test_remote_command_with_tls() -> None:
     cmd = e2e.remote_command(_real("nativeha-ubuntu"), 20)
     env, *argv = shlex.split(cmd)
     assert env == "LD_LIBRARY_PATH=/opt/mqm/lib64"
@@ -95,7 +95,7 @@ def test_remote_command_with_tls():
     ]
 
 
-def test_remote_command_plaintext_omits_tls_args():
+def test_remote_command_plaintext_omits_tls_args() -> None:
     params = e2e.E2EParams("h", "Q", "c(1414)", "APP.SVRCONN", False, "/k", "l")
     assert shlex.split(e2e.remote_command(params, 3))[1:] == [
         e2e.REQUESTER_BIN,
@@ -149,7 +149,7 @@ def _import(vars_: str) -> str:
     return f"- import_playbook: site-distributed-shared.yml\n  vars:\n{vars_}"
 
 
-def test_derive_explicit_tls_false(tmp_path):
+def test_derive_explicit_tls_false(tmp_path: Path) -> None:
     repo = _repo(tmp_path, _import("    app_conn: a(1414)\n    app_tls: false\n"))
     params = e2e.derive(_stack(), repo=repo, topo=_TOPO)
     assert (params.qm, params.conn, params.tls) == ("SAPP", "a(1414)", False)
@@ -182,17 +182,19 @@ def test_derive_explicit_tls_false(tmp_path):
         (_import("    app_conn: a\n"), _DEFAULTS, {}, "no hosts in the 'app' group"),
     ],
 )
-def test_derive_fails_loud(tmp_path, playbook, defaults, topo, message):
+def test_derive_fails_loud(
+    tmp_path: Path, playbook: str, defaults: str, topo: dict[str, Any], message: str
+) -> None:
     repo = _repo(tmp_path, playbook, defaults)
     with pytest.raises(e2e.E2EConfigError, match=re.escape(message)):
         e2e.derive(_stack(), repo=repo, topo=topo)
 
 
-def test_derive_without_provision_playbook_fails(tmp_path):
+def test_derive_without_provision_playbook_fails(tmp_path: Path) -> None:
     with pytest.raises(e2e.E2EConfigError, match="has no provision playbook"):
         e2e.derive(_stack(provision=None), repo=tmp_path, topo=_TOPO)
 
 
-def test_derive_missing_playbook_file_fails(tmp_path):
+def test_derive_missing_playbook_file_fails(tmp_path: Path) -> None:
     with pytest.raises(e2e.E2EConfigError, match="cannot read"):
         e2e.derive(_stack(), repo=tmp_path, topo=_TOPO)

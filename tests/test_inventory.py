@@ -20,7 +20,7 @@ TOPO = {
 }
 
 
-def test_render_emits_groups_children_and_vars_in_order():
+def test_render_emits_groups_children_and_vars_in_order() -> None:
     out = render_inventory(TOPO)
     assert out == (
         "[rdqm_a]\n"
@@ -40,7 +40,7 @@ def test_render_emits_groups_children_and_vars_in_order():
     )
 
 
-def test_reserved_stack_with_no_groups_emits_no_aggregate():
+def test_reserved_stack_with_no_groups_emits_no_aggregate() -> None:
     topo = {
         "nodes": {"rdqm-a1": {"nics": {"net-mgmt": "10.50.0.31"}}},
         "groups": {"rdqm_a": ["rdqm-a1"]},
@@ -54,19 +54,19 @@ def test_reserved_stack_with_no_groups_emits_no_aggregate():
     assert "nativeha_ubuntu" not in out
 
 
-def test_missing_mgmt_ip_raises():
+def test_missing_mgmt_ip_raises() -> None:
     topo = {"nodes": {"rdqm-a1": {"nics": {}}}, "groups": {"rdqm_a": ["rdqm-a1"]}, "stacks": {}}
     with pytest.raises(InventoryError, match="no net-mgmt IP: rdqm-a1"):
         render_inventory(topo)
 
 
-def test_group_referencing_undefined_host_raises():
+def test_group_referencing_undefined_host_raises() -> None:
     topo = {"nodes": {}, "groups": {"rdqm_a": ["rdqm-a1"]}, "stacks": {}}
     with pytest.raises(InventoryError, match="undefined host: rdqm-a1"):
         render_inventory(topo)
 
 
-def test_stack_referencing_undefined_group_raises():
+def test_stack_referencing_undefined_group_raises() -> None:
     topo = {
         "nodes": {"rdqm-a1": {"nics": {"net-mgmt": "10.50.0.31"}}},
         "groups": {"rdqm_a": ["rdqm-a1"]},

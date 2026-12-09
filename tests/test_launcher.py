@@ -9,6 +9,8 @@ the same error under a satisfying interpreter must stay a raw (real-bug) failure
 
 from __future__ import annotations
 
+from typing import Never
+
 import pytest
 
 from mqlab import launcher
@@ -35,7 +37,7 @@ def test_default_import_seam_returns_cli_main() -> None:
 def test_stale_venv_surfaces_remediation_and_exits() -> None:
     written: list[str] = []
 
-    def _boom():
+    def _boom() -> Never:
         raise SyntaxError("invalid syntax")
 
     with pytest.raises(SystemExit) as excinfo:
@@ -51,7 +53,7 @@ def test_stale_venv_surfaces_remediation_and_exits() -> None:
 def test_genuine_syntaxerror_on_current_interpreter_is_reraised() -> None:
     written: list[str] = []
 
-    def _boom():
+    def _boom() -> Never:
         raise SyntaxError("a real bug in some module")
 
     # The interpreter satisfies the pin, so a SyntaxError is a genuine code bug

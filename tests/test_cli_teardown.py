@@ -11,6 +11,7 @@ all stacks OTHER than `exclude` and returns True if any live member is found.
 from __future__ import annotations
 
 import io
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from typer.testing import CliRunner
@@ -21,6 +22,15 @@ from mqlab.render import Renderer
 from mqlab.transcript import Transcript, transcript_path
 from mqlab.versions import OsRef
 from tests.fakes import RecordingRunner, ScriptedResult
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    import pytest
+
+    from mqlab.orchestrator import CommandStep
+    from mqlab.runner import Command, CommandRunner
 
 # Seeded topology: same structure as test_cli_bootstrap.py PLUS an rdqm-rhel stack
 # and a corresponding rdqm_a group + nodes. Both stacks have cluster_group set so
@@ -89,7 +99,7 @@ TOPO = (
 NET_XML = "<network><name>{name}</name></network>\n"
 
 
-def _seed(monkeypatch, tmp_path):
+def _seed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     lab = tmp_path / "lab"
     nets = lab / "networks"
@@ -99,7 +109,7 @@ def _seed(monkeypatch, tmp_path):
         (nets / f"{n}.xml").write_text(NET_XML.format(name=n))
 
 
-def _deps(runner):
+def _deps(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -116,9 +126,9 @@ class _NoPause:
 # --------------------------------------------------------------------------- #
 # Helper: capture the CommandStep objects run_steps receives
 # --------------------------------------------------------------------------- #
-def _capture_steps(monkeypatch):
+def _capture_steps(monkeypatch: pytest.MonkeyPatch) -> list[CommandStep]:
     """Monkeypatch cli.run_steps to capture the steps list without executing it."""
-    captured: list = []
+    captured: list[CommandStep] = []
     monkeypatch.setattr(cli, "run_steps", lambda steps, **kwargs: captured.extend(steps))
     return captured
 
@@ -126,7 +136,9 @@ def _capture_steps(monkeypatch):
 # --------------------------------------------------------------------------- #
 # Integration tests: teardown command via CliRunner
 # --------------------------------------------------------------------------- #
-def _stub_probe_states(monkeypatch, domain_states=None):
+def _stub_probe_states(
+    monkeypatch: pytest.MonkeyPatch, domain_states: dict[str, str] | None = None
+) -> None:
     """Stub _probe_states to return a fixed domain-states dict (no subprocess call).
 
     Defaults to showing all topology VMs as running so _plan_destroy emits real
@@ -151,7 +163,9 @@ def _stub_probe_states(monkeypatch, domain_states=None):
     monkeypatch.setattr(cli, "_probe_states", lambda deps: domain_states)
 
 
-def test_teardown_keeps_commons_when_other_stack_up(monkeypatch, tmp_path):
+def test_teardown_keeps_commons_when_other_stack_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When another stack is still up, commons VMs are NOT destroyed (no --commons)."""
     _seed(monkeypatch, tmp_path)
     _stub_probe_states(monkeypatch)
@@ -169,7 +183,9 @@ def test_teardown_keeps_commons_when_other_stack_up(monkeypatch, tmp_path):
     assert not commons_destroy, f"expected no commons-destroy steps, got: {commons_destroy}"
 
 
-def test_teardown_reclaims_orphaned_box_images(monkeypatch, tmp_path):
+def test_teardown_reclaims_orphaned_box_images(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """After the destroys free their overlays, teardown GCs orphaned box base
     images and notes what it reclaimed (#759). Overrides conftest's GC stub."""
     _seed(monkeypatch, tmp_path)
@@ -199,7 +215,9 @@ def test_teardown_reclaims_orphaned_box_images(monkeypatch, tmp_path):
     assert "box gc: deleted 1" in buf.getvalue()
 
 
-def test_teardown_commons_flag_forces_commons_destroy(monkeypatch, tmp_path):
+def test_teardown_commons_flag_forces_commons_destroy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """--commons forces commons destruction even when another stack is still up."""
     _seed(monkeypatch, tmp_path)
     _stub_probe_states(monkeypatch)
@@ -220,7 +238,9 @@ def test_teardown_commons_flag_forces_commons_destroy(monkeypatch, tmp_path):
         )
 
 
-def test_teardown_last_one_out_destroys_commons(monkeypatch, tmp_path):
+def test_teardown_last_one_out_destroys_commons(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """When no other stack is up, commons VMs are automatically destroyed."""
     _seed(monkeypatch, tmp_path)
     _stub_probe_states(monkeypatch)
@@ -238,7 +258,7 @@ def test_teardown_last_one_out_destroys_commons(monkeypatch, tmp_path):
     assert commons_destroy, f"expected commons-destroy steps when last stack out, got: {labels}"
 
 
-def test_teardown_unknown_stack_exits_2(monkeypatch, tmp_path):
+def test_teardown_unknown_stack_exits_2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """An unrecognised stack name must exit 2 without running any steps."""
     _seed(monkeypatch, tmp_path)
     result = CliRunner().invoke(cli.app, ["teardown", "bogus-stack"])
@@ -249,13 +269,15 @@ def test_teardown_unknown_stack_exits_2(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 # Unit tests: _other_stacks_up helper
 # --------------------------------------------------------------------------- #
-def _dom_listing(states):
+def _dom_listing(states: dict[str, str]) -> ScriptedResult:
     lines = [" Id   Name              State", "------------------------------------"]
     lines += [f" -    lab_{g}    {st}" for g, st in states.items()]
     return ScriptedResult(lines)
 
 
-def test_other_stacks_up_returns_true_when_another_live(monkeypatch, tmp_path):
+def test_other_stacks_up_returns_true_when_another_live(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Returns True when a member VM of another stack is running."""
     _seed(monkeypatch, tmp_path)
     # nativeha-ubuntu has a running member; we exclude rdqm-rhel, so nativeha-ubuntu is
@@ -266,7 +288,9 @@ def test_other_stacks_up_returns_true_when_another_live(monkeypatch, tmp_path):
     assert result is True
 
 
-def test_other_stacks_up_returns_false_when_all_others_absent(monkeypatch, tmp_path):
+def test_other_stacks_up_returns_false_when_all_others_absent(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Returns False when all members of all other stacks are absent (empty domain list)."""
     _seed(monkeypatch, tmp_path)
     runner = RecordingRunner(results=[_dom_listing({})])
@@ -275,7 +299,9 @@ def test_other_stacks_up_returns_false_when_all_others_absent(monkeypatch, tmp_p
     assert result is False
 
 
-def test_other_stacks_up_skips_reserved_stack_no_cluster_group(monkeypatch, tmp_path):
+def test_other_stacks_up_skips_reserved_stack_no_cluster_group(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A stack with no cluster_group is treated as reserved and skipped."""
     # Topology with a reserved stack (no cluster_group) and a real stack.
     # Excluding the real stack -> only the reserved one remains -> skip it -> False.
@@ -323,7 +349,9 @@ def test_other_stacks_up_skips_reserved_stack_no_cluster_group(monkeypatch, tmp_
     assert result is False
 
 
-def test_other_stacks_up_skips_stack_with_empty_members(monkeypatch, tmp_path):
+def test_other_stacks_up_skips_stack_with_empty_members(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A stack with cluster_group but empty groups (no hosts) is skipped."""
     # Topology with a stack that has cluster_group set but groups: [] -> no members.
     topo = (
@@ -369,7 +397,7 @@ def test_other_stacks_up_skips_stack_with_empty_members(monkeypatch, tmp_path):
     assert result is False
 
 
-def test_teardown_absent_vms_emit_notes(monkeypatch, tmp_path):
+def test_teardown_absent_vms_emit_notes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """When VMs are absent, _plan_destroy emits notes (exercises the notes loop)."""
     _seed(monkeypatch, tmp_path)
     # All domains absent: _plan_destroy will produce notes, not steps
@@ -388,7 +416,7 @@ def test_teardown_absent_vms_emit_notes(monkeypatch, tmp_path):
 class _FailRunner:
     """Runner that always returns a non-zero exit code to trigger StepFailedError."""
 
-    def run(self, command, on_line):  # noqa: ARG002
+    def run(self, command: Command, on_line: Callable[[str], None]) -> int:  # noqa: ARG002
         return 1
 
 
@@ -399,7 +427,7 @@ class _NoTTYPauser:
         raise NoTTYError("no tty for --step")
 
 
-def _deps_with_runner(runner):
+def _deps_with_runner(runner: CommandRunner) -> cli.Deps:
     return cli.Deps(
         runner=runner,
         renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -408,7 +436,9 @@ def _deps_with_runner(runner):
     )
 
 
-def test_teardown_step_failure_exits_with_step_exit_code(monkeypatch, tmp_path):
+def test_teardown_step_failure_exits_with_step_exit_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A step failure (StepFailedError) propagates the step's exit code."""
     _seed(monkeypatch, tmp_path)
     # Members are running so _plan_destroy emits real steps; the runner fails them.
@@ -422,13 +452,15 @@ def test_teardown_step_failure_exits_with_step_exit_code(monkeypatch, tmp_path):
     assert result.exit_code == 1
 
 
-def test_teardown_no_tty_under_step_exits_2(monkeypatch, tmp_path):
+def test_teardown_no_tty_under_step_exits_2(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A NoTTYError (--step with no terminal) exits with code 2."""
     _seed(monkeypatch, tmp_path)
     _stub_probe_states(monkeypatch)
     monkeypatch.setattr(cli, "_other_stacks_up", lambda deps, exclude: True)
 
-    def _make_deps(v, t):
+    def _make_deps(v: str, t: str) -> cli.Deps:
         return cli.Deps(
             runner=RecordingRunner(results=[ScriptedResult([]) for _ in range(10)]),
             renderer=Renderer(Console(file=io.StringIO(), force_terminal=False, width=80)),
@@ -447,7 +479,7 @@ def test_teardown_no_tty_under_step_exits_2(monkeypatch, tmp_path):
 # #636: teardown forgets Vagrant's per-machine metadata so a stale box_meta
 # cannot shadow the fat box on the next `vagrant up`.
 # --------------------------------------------------------------------------- #
-def _make_machine_dir(tmp_path, guest: str):
+def _make_machine_dir(tmp_path: Path, guest: str) -> Path:
     """Create a fake Vagrant per-machine data dir (with a box_meta) for `guest`."""
     d = tmp_path / "build" / "state" / "vagrant" / "machines" / guest / "libvirt"
     d.mkdir(parents=True)
@@ -455,7 +487,9 @@ def _make_machine_dir(tmp_path, guest: str):
     return d
 
 
-def test_vagrant_machine_dir_points_under_shared_state(monkeypatch, tmp_path):
+def test_vagrant_machine_dir_points_under_shared_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """_vagrant_machine_dir resolves to build/state/vagrant/machines/<guest>."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     assert cli._vagrant_machine_dir("rdqm-a1") == (
@@ -463,7 +497,9 @@ def test_vagrant_machine_dir_points_under_shared_state(monkeypatch, tmp_path):
     )
 
 
-def test_forget_machine_step_removes_the_machine_dir(monkeypatch, tmp_path):
+def test_forget_machine_step_removes_the_machine_dir(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """_forget_machine_step builds an `rm -rf <machine dir>` command."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     step = cli._forget_machine_step("rdqm-a1")
@@ -472,7 +508,9 @@ def test_forget_machine_step_removes_the_machine_dir(monkeypatch, tmp_path):
     assert step.label == "rdqm-a1 forget vagrant machine"
 
 
-def test_plan_destroy_forgets_metadata_for_running_guest(monkeypatch, tmp_path):
+def test_plan_destroy_forgets_metadata_for_running_guest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A running guest whose metadata survives gets force-off + undefine + forget."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _make_machine_dir(tmp_path, "rdqm-a1")
@@ -485,7 +523,9 @@ def test_plan_destroy_forgets_metadata_for_running_guest(monkeypatch, tmp_path):
     assert notes == []
 
 
-def test_plan_destroy_forgets_metadata_for_shutoff_guest(monkeypatch, tmp_path):
+def test_plan_destroy_forgets_metadata_for_shutoff_guest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A shut-off guest is undefined directly, then its metadata is forgotten."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     _make_machine_dir(tmp_path, "rdqm-a1")
@@ -496,7 +536,9 @@ def test_plan_destroy_forgets_metadata_for_shutoff_guest(monkeypatch, tmp_path):
     ]
 
 
-def test_plan_destroy_forgets_stale_metadata_of_absent_domain(monkeypatch, tmp_path):
+def test_plan_destroy_forgets_stale_metadata_of_absent_domain(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The #636 bug scenario: the domain is already gone but its box_meta lingers.
     teardown must still forget it (a note AND a forget step, no destroy steps)."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
@@ -506,7 +548,9 @@ def test_plan_destroy_forgets_stale_metadata_of_absent_domain(monkeypatch, tmp_p
     assert notes == ["rdqm-a1: already gone"]
 
 
-def test_plan_destroy_no_forget_step_when_no_metadata(monkeypatch, tmp_path):
+def test_plan_destroy_no_forget_step_when_no_metadata(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """A running guest with no surviving metadata gets no forget step (quiet path)."""
     monkeypatch.setenv("MQLAB_REPO_ROOT", str(tmp_path))
     steps, _ = cli._plan_destroy(["rdqm-a1"], {"lab_rdqm-a1": "running"})
@@ -520,14 +564,16 @@ def test_plan_destroy_no_forget_step_when_no_metadata(monkeypatch, tmp_path):
 _RDQM_RECORD = InstanceRecord("rdqm-rhel", OsRef("rhel", 9), None, "2026-10-03T00:00:00Z")
 
 
-def _teardown_harness(monkeypatch, tmp_path, runner):
+def _teardown_harness(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, runner: CommandRunner
+) -> None:
     _seed(monkeypatch, tmp_path)
     _stub_probe_states(monkeypatch)
     monkeypatch.setattr(cli, "_other_stacks_up", lambda deps, exclude: True)
     monkeypatch.setattr(cli, "build_deps", lambda v, t: _deps_with_runner(runner))
 
 
-def test_teardown_deletes_record(monkeypatch, tmp_path):
+def test_teardown_deletes_record(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _teardown_harness(monkeypatch, tmp_path, RecordingRunner(results=[]))
     _capture_steps(monkeypatch)
     instances.write_record(_RDQM_RECORD)
@@ -536,7 +582,9 @@ def test_teardown_deletes_record(monkeypatch, tmp_path):
     assert instances.read_record("rdqm-rhel") is None
 
 
-def test_teardown_deletes_only_its_own_record(monkeypatch, tmp_path):
+def test_teardown_deletes_only_its_own_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     _teardown_harness(monkeypatch, tmp_path, RecordingRunner(results=[]))
     _capture_steps(monkeypatch)
     other = InstanceRecord("nativeha-ubuntu", OsRef("ubuntu", 24), None, "t")
@@ -546,7 +594,7 @@ def test_teardown_deletes_only_its_own_record(monkeypatch, tmp_path):
     assert instances.read_record("nativeha-ubuntu") == other
 
 
-def test_teardown_works_without_record(monkeypatch, tmp_path):
+def test_teardown_works_without_record(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A live stack with no record (e.g. one running when Phase 1 landed) is torn down
     by name: teardown never consults the record gate, and needs no version."""
     _teardown_harness(monkeypatch, tmp_path, RecordingRunner(results=[]))
@@ -558,7 +606,9 @@ def test_teardown_works_without_record(monkeypatch, tmp_path):
     assert instances.read_record("rdqm-rhel") is None
 
 
-def test_teardown_keeps_record_when_a_destroy_fails(monkeypatch, tmp_path):
+def test_teardown_keeps_record_when_a_destroy_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The OS stays pinned until a teardown actually completes: a failed destroy leaves
     the record, so a re-run still knows what the surviving domains run."""
     _teardown_harness(monkeypatch, tmp_path, _FailRunner())

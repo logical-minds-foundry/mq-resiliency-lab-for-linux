@@ -40,47 +40,47 @@ TOPO = {
 # --- helpers ---------------------------------------------------------------
 
 
-def test_suffix_strips_net_prefix_and_passes_other_names_through():
+def test_suffix_strips_net_prefix_and_passes_other_names_through() -> None:
     assert _suffix("net-data-a") == "data-a"
     assert _suffix("custom") == "custom"
 
 
-def test_zone_of_defaults_to_client_and_maps_service():
+def test_zone_of_defaults_to_client_and_maps_service() -> None:
     assert _zone_of({}) == "client.com"
     assert _zone_of({"org": "service"}) == "service.com"
 
 
-def test_zone_of_rejects_unknown_org():
+def test_zone_of_rejects_unknown_org() -> None:
     with pytest.raises(DnsError, match="node org must be one of"):
         _zone_of({"org": "bogus"})
 
 
-def test_primary_plane_prefers_data_then_ext_then_mgmt():
+def test_primary_plane_prefers_data_then_ext_then_mgmt() -> None:
     assert _primary_plane("h", {"net-mgmt": "x", "net-data-a": "y"}) == "net-data-a"
     assert _primary_plane("h", {"net-mgmt": "x", "net-ext": "y"}) == "net-ext"
     assert _primary_plane("h", {"net-mgmt": "x"}) == "net-mgmt"
 
 
-def test_primary_plane_raises_when_no_eligible_interface():
+def test_primary_plane_raises_when_no_eligible_interface() -> None:
     with pytest.raises(DnsError, match="no primary-eligible interface"):
         _primary_plane("h", {"net-hb-a": "172.16.1.1"})
 
 
-def test_rev_builds_zone_and_owner():
+def test_rev_builds_zone_and_owner() -> None:
     assert _rev("10.10.1.11") == ("1.10.10.in-addr.arpa", "11.1.10.10.in-addr.arpa")
 
 
-def test_rev_rejects_non_ipv4():
+def test_rev_rejects_non_ipv4() -> None:
     with pytest.raises(DnsError, match="not an IPv4 address"):
         _rev("10.10.1")
 
 
-def test_node_forward_raises_without_nics():
+def test_node_forward_raises_without_nics() -> None:
     with pytest.raises(DnsError, match="has no nics"):
         _node_forward("lonely", {"nics": {}}, "client.com")
 
 
-def test_vips_skips_shortless_and_vipless_stacks():
+def test_vips_skips_shortless_and_vipless_stacks() -> None:
     vips = _vips(TOPO)
     # site-A (live) and site-B (DR) data VIPs
     assert ("rdqm-vip-a.client.com", "10.10.1.100") in vips
@@ -96,7 +96,7 @@ def test_vips_skips_shortless_and_vipless_stacks():
 # --- forward zones ---------------------------------------------------------
 
 
-def test_forward_zones_a_records_cname_and_vips():
+def test_forward_zones_a_records_cname_and_vips() -> None:
     fwd = forward_zones(TOPO)
     client = fwd["client.com"]
     # one A per interface
@@ -117,7 +117,7 @@ def test_forward_zones_a_records_cname_and_vips():
 # --- reverse zones ---------------------------------------------------------
 
 
-def test_reverse_zones_group_by_slash24_and_span_orgs_on_shared_planes():
+def test_reverse_zones_group_by_slash24_and_span_orgs_on_shared_planes() -> None:
     rev = reverse_zones(TOPO)
     # site-A data /24
     assert (
@@ -138,7 +138,7 @@ def test_reverse_zones_group_by_slash24_and_span_orgs_on_shared_planes():
 # --- real topology smoke ---------------------------------------------------
 
 
-def test_real_topology_forward_zones():
+def test_real_topology_forward_zones() -> None:
     fwd = lab_forward_zones()
     assert set(fwd) == {"client.com", "service.com"}
     client = fwd["client.com"]
@@ -156,7 +156,7 @@ def test_real_topology_forward_zones():
     assert Record("infra-svc.service.com", "CNAME", "infra-svc-ext.service.com") in svc
 
 
-def test_real_topology_reverse_zones_include_boundary_zone():
+def test_real_topology_reverse_zones_include_boundary_zone() -> None:
     rev = lab_reverse_zones()
     assert "1.10.10.in-addr.arpa" in rev  # site-A data
     ext = rev["0.60.10.in-addr.arpa"]  # the inter-business boundary /24

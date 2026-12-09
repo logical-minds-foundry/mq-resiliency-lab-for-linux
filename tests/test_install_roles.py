@@ -78,7 +78,7 @@ def _shells(tasks: list[dict[str, Any]]) -> list[str]:
 # --- component-install -------------------------------------------------------------------
 
 
-def test_component_install_asserts_runtime_pin_first():  # Review Focus 5
+def test_component_install_asserts_runtime_pin_first() -> None:  # Review Focus 5
     tasks = _tasks(COMPONENT)
     stat, slurp, check = tasks[0], tasks[1], tasks[2]
     pin = "{{ component_runtime_prefix }}/cpython-{{ runtime_python.minor }}/PIN"
@@ -92,7 +92,7 @@ def test_component_install_asserts_runtime_pin_first():  # Review Focus 5
     assert not any(t.get("become") for t in tasks[:first_change])
 
 
-def test_component_install_copies_with_builtin_only():
+def test_component_install_copies_with_builtin_only() -> None:
     # ansible.posix is not guaranteed in the bake's ANSIBLE_COLLECTIONS_PATH.
     for role in (RUNTIME, COMPONENT):
         for task in _tasks(role):
@@ -100,7 +100,7 @@ def test_component_install_copies_with_builtin_only():
             assert all(m.startswith("ansible.builtin.") for m in modules), (role.name, modules)
 
 
-def test_component_install_swaps_only_after_selfcheck():  # Review Focus 3
+def test_component_install_swaps_only_after_selfcheck() -> None:  # Review Focus 3
     """Build in place, selfcheck in place, THEN flip; a failed build/selfcheck removes the
     release and fails without touching the live venv (#1372)."""
     tasks = _tasks(COMPONENT)
@@ -125,7 +125,7 @@ def test_component_install_swaps_only_after_selfcheck():  # Review Focus 3
             assert not re.search(r"\b(venv\.tmp|previous)\b|mv -T", _shell(task)), task["name"]
 
 
-def test_component_install_builds_each_release_at_its_final_path():  # #1372
+def test_component_install_builds_each_release_at_its_final_path() -> None:  # #1372
     """Venvs are not relocatable (absolute shebangs): build at the final, unique release
     path and never move it. A venv.new -> venv rename is exactly the V1 #1357 defect."""
     tasks = _tasks(COMPONENT)
@@ -141,7 +141,7 @@ def test_component_install_builds_each_release_at_its_final_path():  # #1372
     assert not re.search(r"mv\s+[\"']?\$?\w*rel", every_shell), "never move a release"
 
 
-def test_component_install_flips_venv_atomically_and_records_previous():  # #1372
+def test_component_install_flips_venv_atomically_and_records_previous() -> None:  # #1372
     tasks = _tasks(COMPONENT)
     script = _shell(tasks[_index(tasks, "Flip venv to the new release")])
     assert 'new="releases/{{ _c_release_id }}/venv"' in script  # relative, inside the root
@@ -152,7 +152,7 @@ def test_component_install_flips_venv_atomically_and_records_previous():  # #137
     assert "elif [ -e venv ]; then" in script and "rm -rf venv.new venv.prev" in script
 
 
-def test_component_install_proves_the_live_path_and_flips_back_on_failure():  # #1372
+def test_component_install_proves_the_live_path_and_flips_back_on_failure() -> None:  # #1372
     """The in-place selfcheck cannot see a broken live path (the V1 #1357 gap): after the
     flip, selfcheck through venv/bin; on failure flip back to previous and fail."""
     tasks = _tasks(COMPONENT)
@@ -172,7 +172,7 @@ def test_component_install_proves_the_live_path_and_flips_back_on_failure():  # 
     assert fail["_rescue"] == tasks[back]["_rescue"] and "ansible.builtin.fail" in fail
 
 
-def test_component_install_prunes_to_live_and_previous():  # #1372
+def test_component_install_prunes_to_live_and_previous() -> None:  # #1372
     tasks = _tasks(COMPONENT)
     prune = tasks[_index(tasks, "Prune old releases")]
     script = _shell(prune)
@@ -182,7 +182,7 @@ def test_component_install_prunes_to_live_and_previous():  # #1372
     assert _index(tasks, "Selfcheck through venv/bin") < _index(tasks, "Prune old releases")
 
 
-def test_component_install_never_uses_uv_or_pypi():
+def test_component_install_never_uses_uv_or_pypi() -> None:
     text = "\n".join(_shells(_tasks(COMPONENT)))
     assert not re.search(r"\buv ", text)
     assert "pypi" not in text.lower()
@@ -196,7 +196,7 @@ def test_component_install_never_uses_uv_or_pypi():
     assert "--no-deps" in wheel
 
 
-def test_component_install_sets_gcc_compiler_before_requirements_install():  # C2
+def test_component_install_sets_gcc_compiler_before_requirements_install() -> None:  # C2
     script = _shell(_tasks(COMPONENT)[_index(_tasks(COMPONENT), "Build the release venv")])
     deps = script.index('-r "$stage/requirements.txt"')
     exported = script.index("export CC LDSHARED")
@@ -213,7 +213,7 @@ def test_component_install_sets_gcc_compiler_before_requirements_install():  # C
     assert "--no-build-isolation" in script[deps - 200 : deps]
 
 
-def test_component_install_restarts_only_on_a_live_lab():
+def test_component_install_restarts_only_on_a_live_lab() -> None:
     tasks = _tasks(COMPONENT)
     assert _defaults(COMPONENT)["component_start_units"] is False  # a bake leaves units inert
     restart = tasks[_index(tasks, "Restart the enabled ones")]
@@ -224,7 +224,7 @@ def test_component_install_restarts_only_on_a_live_lab():
     assert units["ansible.builtin.copy"]["dest"] == "/usr/lib/systemd/system/{{ item }}"
 
 
-def test_component_install_records_installed_json():
+def test_component_install_records_installed_json() -> None:
     tasks = _tasks(COMPONENT)
     record = tasks[_index(tasks, "Record INSTALLED.json")]
     assert record["ansible.builtin.copy"]["dest"] == "{{ _c_root }}/INSTALLED.json"
@@ -233,13 +233,13 @@ def test_component_install_records_installed_json():
     assert "runtime_installed" in record["ansible.builtin.copy"]["content"]
 
 
-def test_install_layout_matches_mqlab():
+def test_install_layout_matches_mqlab() -> None:
     defaults = _defaults(COMPONENT)
     assert defaults["component_install_prefix"] == component.INSTALL_PREFIX
     assert defaults["component_runtime_prefix"] == _defaults(RUNTIME)["runtime_install_prefix"]
 
 
-def test_install_shells_are_strict_and_never_pipe_into_head():
+def test_install_shells_are_strict_and_never_pipe_into_head() -> None:
     # A multi-line producer piped into `head` dies of SIGPIPE under pipefail (#1359).
     for role in (RUNTIME, COMPONENT):
         for script in _shells(_tasks(role)):
@@ -247,7 +247,7 @@ def test_install_shells_are_strict_and_never_pipe_into_head():
             assert not re.search(r"\|\s*head\b", script), role.name
 
 
-def test_component_install_play_never_swaps_the_runtime():
+def test_component_install_play_never_swaps_the_runtime() -> None:
     # The dev loop never touches a running guest's interpreter: a mismatch fails the
     # precondition and names a rebake, so the play runs component-install ONLY.
     (play,) = _load(PLAY)
@@ -263,7 +263,7 @@ def test_component_install_play_never_swaps_the_runtime():
 # --- runtime-install ---------------------------------------------------------------------
 
 
-def test_runtime_install_verifies_sha_before_unpack():
+def test_runtime_install_verifies_sha_before_unpack() -> None:
     tasks = _tasks(RUNTIME)
     verify = _index(tasks, "Verify its sha256")
     unpack = _index(tasks, "Unpack beside the live tree")
@@ -277,7 +277,7 @@ def test_runtime_install_verifies_sha_before_unpack():
     assert script.index("runtime_python.version") < script.index('mv "$root.new" "$root"')
 
 
-def test_runtime_install_is_idempotent_on_a_matching_pin():
+def test_runtime_install_is_idempotent_on_a_matching_pin() -> None:
     tasks = _tasks(RUNTIME)
     for name in ("Copy the pinned tarball", "Verify its sha256", "Unpack beside"):
         task = tasks[_index(tasks, name)]
@@ -285,7 +285,7 @@ def test_runtime_install_is_idempotent_on_a_matching_pin():
         assert task["become"] is True
 
 
-def test_runtime_install_never_sets_ansible_python_interpreter():
+def test_runtime_install_never_sets_ansible_python_interpreter() -> None:
     # The pinned interpreter is never Ansible's (it stays /usr/bin/python3).
     for path in (*RUNTIME.rglob("*.yml"), *COMPONENT.rglob("*.yml"), PLAY):
         assert "ansible_python_interpreter" not in yaml.safe_dump(_load(path)), path

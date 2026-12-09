@@ -16,11 +16,11 @@ TOPO = {
 }
 
 
-def test_uid_is_preserved():
+def test_uid_is_preserved() -> None:
     assert render_dashboard(TOPO)["uid"] == "lab-fleet-node" == DASHBOARD_UID
 
 
-def test_has_a_row_header_per_curated_row_in_order():
+def test_has_a_row_header_per_curated_row_in_order() -> None:
     panels = render_dashboard(TOPO)["panels"]
     row_titles = [p["title"] for p in panels if p["type"] == "row"]
     assert row_titles == [
@@ -36,7 +36,7 @@ def test_has_a_row_header_per_curated_row_in_order():
     ]
 
 
-def test_group_rows_filter_by_their_groups_selector():
+def test_group_rows_filter_by_their_groups_selector() -> None:
     panels = render_dashboard(TOPO)["panels"]
     exprs = [t["expr"] for p in panels for t in p.get("targets", [])]
     # each row rolls up its groups: a one-group site row, and a two-group row joined by |
@@ -45,7 +45,7 @@ def test_group_rows_filter_by_their_groups_selector():
     assert any('groups=~"rdqm_b"' in e and e.startswith("100 - ") for e in exprs)
 
 
-def test_mq_service_rows_use_confirmed_ibmmq_metrics():
+def test_mq_service_rows_use_confirmed_ibmmq_metrics() -> None:
     by_title = {p.get("title"): p for p in render_dashboard(TOPO)["panels"]}
     # QM tiles — status (object-driven: sentinel when no live status), rate,
     # connections (per #141 spike)
@@ -60,7 +60,7 @@ def test_mq_service_rows_use_confirmed_ibmmq_metrics():
     assert qd["expr"] == 'ibmmq_queue_depth{qmgr="SVCQM"}' and qd["instant"] is True
 
 
-def test_channels_are_object_driven_tiles_always_rendered():
+def test_channels_are_object_driven_tiles_always_rendered() -> None:
     by_title = {p.get("title"): p for p in render_dashboard(TOPO)["panels"]}
     # A tile per curated channel exists regardless of whether status flows — the
     # object always exists, only its status comes and goes.
@@ -80,7 +80,7 @@ def test_channels_are_object_driven_tiles_always_rendered():
     assert "SVCQM · SVC.SVRCONN" in by_title
 
 
-def test_status_tiles_map_to_coloured_strings():
+def test_status_tiles_map_to_coloured_strings() -> None:
     by_title = {p.get("title"): p for p in render_dashboard(TOPO)["panels"]}
     texts = {
         opt["text"]
@@ -90,7 +90,7 @@ def test_status_tiles_map_to_coloured_strings():
     assert {"No status", "Stopped", "Transitioning", "Running"} == texts
 
 
-def test_queue_table_is_name_plus_depth_only():
+def test_queue_table_is_name_plus_depth_only() -> None:
     by_title = {p.get("title"): p for p in render_dashboard(TOPO)["panels"]}
     organize = by_title["NHAUAPP — queues"]["transformations"][0]["options"]
     # the exporter's metadata columns are stripped; only Queue + Depth survive
@@ -99,20 +99,20 @@ def test_queue_table_is_name_plus_depth_only():
     assert organize["renameByName"] == {"queue": "Queue", "Value": "Depth"}
 
 
-def test_queue_rate_graphs_show_enqueue_and_dequeue():
+def test_queue_rate_graphs_show_enqueue_and_dequeue() -> None:
     by_title = {p.get("title"): p for p in render_dashboard(TOPO)["panels"]}
     exprs = [t["expr"] for t in by_title["NHAUAPP — queue rates"]["targets"]]
     assert any("rate(ibmmq_queue_mqput_mqput1_count" in e for e in exprs)
     assert any("rate(ibmmq_queue_mqget_count" in e for e in exprs)
 
 
-def test_unknown_curated_group_fails_loud():
+def test_unknown_curated_group_fails_loud() -> None:
     topo = {"groups": {"rdqm_a": ["rdqm-a1"]}}  # ROWS references many groups not here
     with pytest.raises(DashboardError, match="unknown group in ROWS"):
         render_dashboard(topo)
 
 
-def test_network_sections_are_curated_collapsible_rows():
+def test_network_sections_are_curated_collapsible_rows() -> None:
     titles = [p["title"] for p in render_dashboard(TOPO)["panels"] if p["type"] == "row"]
     # three curated network section rows, in order, after the VM rows
     assert titles[-3:] == [
@@ -122,7 +122,7 @@ def test_network_sections_are_curated_collapsible_rows():
     ]
 
 
-def test_each_net_has_a_health_tile_and_rx_tx_graphs_with_shorthand():
+def test_each_net_has_a_health_tile_and_rx_tx_graphs_with_shorthand() -> None:
     panels = render_dashboard(TOPO)["panels"]
     by_title = {p.get("title"): p for p in panels}
     # shorthand titles (no net- prefix)
